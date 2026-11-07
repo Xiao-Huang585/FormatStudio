@@ -7,7 +7,7 @@
     <string name="version" translatable="false">FormatStudio v%1$s</string>
 
     <!-- 帮助的更新内容 -->
-    <string name="Help_content">%1$s\n1. New function \"EncodeWithMetadata\".\n2. Support covering. You can set output path equals the input path.\n3. Now support to encode with opus and vorbis encoder.</string>
+    <string name="Help_content">%1$s\n1. New function \"EncodeWithExtraAudio\".\n2. Progress bar during encoding.\n3. Project website at Help layout.</string>
 
     <!-- 可选：如果你的界面有标题栏，可添加此属性 -->
     <string name="title_activity_main">Decoding</string>

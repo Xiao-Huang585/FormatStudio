@@ -4,7 +4,7 @@
     <string name="app_name">Format Studio</string>
 
     <!-- 帮助的更新内容 -->
-    <string name="Help_content">%1$s\n1. 新的功能\"设置元数据\"\n2. 支持文件覆盖\n3. 完全支持opus和vorbis编码器</string>
+    <string name="Help_content">%1$s\n1. 新的功能\"使用外部音频编码\"\n2. 新增编码进度条\n3. Help界面提供项目网址\n</string>
 
     <!-- 可选：如果你的界面有标题栏，可添加此属性 -->
     <string name="title_activity_main">解码</string>
