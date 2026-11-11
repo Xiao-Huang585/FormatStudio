@@ -691,6 +691,16 @@ Java_com_kgmdecoder_app_MainActivity_passExtraAudioConfig(JNIEnv *env, jobject t
     LOGD("音频参数: output=%s audioPath=%s", enc_par::g_outputPath.c_str(), enc_par::g_audioPath);
 }
 
+extern "C" JNIEXPORT void JNICALL
+Java_com_kgmdecoder_app_MainActivity_passOutputPath(JNIEnv *env, jobject thiz,
+                                                    jstring jOutputPath) {
+    std::lock_guard<std::mutex> lock(g_inputMutex);
+    const char* outputPath = env->GetStringUTFChars(jOutputPath, nullptr);
+    enc_par::g_outputPath = outputPath;
+    env->ReleaseStringUTFChars(jOutputPath, outputPath);
+    LOGD("输出路径: %s", enc_par::g_outputPath.c_str());
+}
+
 // ============================
 // JNI 传递应用常用路径给 C++（替代硬编码 /sdcard、/storage/emulated/0 等）
 // ============================

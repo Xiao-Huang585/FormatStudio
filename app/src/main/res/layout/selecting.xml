@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- ============================================================ -->
 <!-- selecting.xml — Material 3 风格                               -->
-<!-- 保持所有组件 id 不变                                           -->
+<!-- 保持所有组件 id 不变                                            -->
 <!-- ============================================================ -->
 <androidx.constraintlayout.widget.ConstraintLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
@@ -22,6 +22,19 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent" />
 
+    <!-- 返回按钮 -->
+    <ImageButton
+        android:id="@+id/btnBack"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:layout_marginTop="12dp"
+        android:layout_marginEnd="16dp"
+        android:background="?attr/selectableItemBackgroundBorderless"
+        android:src="@drawable/baseline_arrow_back_24"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintTop_toTopOf="parent"
+        app:tint="@color/m3_on_primary_container" />
+
     <!-- 标题（Material 3 headlineSmall 风格） -->
     <TextView
         android:id="@+id/tv_title"
@@ -29,7 +42,7 @@
         android:layout_height="wrap_content"
         android:layout_marginStart="24dp"
         android:layout_marginTop="20dp"
-        android:layout_marginEnd="24dp"
+        android:layout_marginEnd="70dp"
         android:gravity="start"
         android:text="@string/Selecting_title"
         android:textColor="@color/m3_on_primary_container"
@@ -81,7 +94,7 @@
                 android:id="@+id/ShowMediaInfo"
                 style="@style/Widget.KgmDecoder.SelectingButton"
                 android:layout_marginTop="4dp"
-                app:backgroundTint="@color/btn_primary_bg"
+                app:backgroundTint="@color/btn_show_media_info_bg"
                 app:icon="@drawable/baseline_info_24"
                 android:text="@string/Selecting_showMediaInfo" />
 
@@ -89,57 +102,65 @@
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/PlayVideo"
                 style="@style/Widget.KgmDecoder.SelectingButton"
-                app:backgroundTint="@color/btn_secondary_bg"
+                app:backgroundTint="@color/btn_play_video_bg"
                 app:icon="@drawable/round_play_arrow_24"
                 android:text="@string/Selecting_playVideo" />
 
-            <!-- 按钮3：用其他编码器 -->
+            <!-- 按钮3：截取音频 -->
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/EncodeWithExtractAudio"
+                style="@style/Widget.KgmDecoder.SelectingButton"
+                app:backgroundTint="@color/btn_encode_extract_audio_bg"
+                app:icon="@drawable/encode_with_extract_audio"
+                android:text="@string/Selecting_encodeWithExtractAudio"/>
+
+            <!-- 按钮4：用其他编码器 -->
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/EncodeWithOtherEncoders"
                 style="@style/Widget.KgmDecoder.SelectingButton"
-                app:backgroundTint="@color/btn_third_bg"
+                app:backgroundTint="@color/btn_encode_other_encoders_bg"
                 app:icon="@drawable/encode_with_other_encoder"
                 android:text="@string/Selecting_encodeWithOtherEncoders" />
 
-            <!-- 按钮4：压缩 -->
+            <!-- 按钮5：压缩 -->
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/EncodeWithCompress"
                 style="@style/Widget.KgmDecoder.SelectingButton"
-                app:backgroundTint="@color/btn_fourth_bg"
+                app:backgroundTint="@color/btn_encode_compress_bg"
                 app:icon="@drawable/encode_with_compress"
                 android:text="@string/Selecting_encodeWithCompress" />
 
-            <!-- 按钮5：裁剪 -->
+            <!-- 按钮6：裁剪 -->
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/EncodeWithTrim"
                 style="@style/Widget.KgmDecoder.SelectingButton"
-                app:backgroundTint="@color/btn_fifth_bg"
+                app:backgroundTint="@color/btn_encode_trim_bg"
                 app:icon="@drawable/encode_with_trim"
                 android:text="@string/Selecting_encodeWithTrim" />
 
-            <!-- 按钮6：亮度 -->
+            <!-- 按钮7：亮度 -->
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/EncodeWithBrightness"
                 style="@style/Widget.KgmDecoder.SelectingButton"
-                app:backgroundTint="@color/btn_sixth_bg"
+                app:backgroundTint="@color/btn_encode_brightness_bg"
                 app:icon="@drawable/encode_with_brightness"
                 android:text="@string/Selecting_encodeWithBrightness" />
 
-            <!-- 按钮7: 元数据 -->
+            <!-- 按钮8: 元数据 -->
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/EncodeWithMetadata"
                 style="@style/Widget.KgmDecoder.SelectingButton"
                 android:layout_marginBottom="4dp"
-                app:backgroundTint="@color/btn_seventh_bg"
+                app:backgroundTint="@color/btn_encode_metadata_bg"
                 app:icon="@drawable/encode_with_metadata"
                 android:text="@string/Selecting_encodeWithMetadata" />
 
-            <!-- 按钮8: 调用外部音频 -->
+            <!-- 按钮9: 调用外部音频 -->
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/EncodeWithExtraAudio"
                 style="@style/Widget.KgmDecoder.SelectingButton"
                 android:layout_marginBottom="4dp"
-                app:backgroundTint="@color/btn_eighth_bg"
+                app:backgroundTint="@color/btn_encode_extra_audio_bg"
                 app:icon="@drawable/encode_with_extra_audio"
                 android:text="@string/Selecting_encodeWithAudioFile" />
         </LinearLayout>

@@ -142,6 +142,18 @@ public:
     inline void setOutputPath(std::string path) { outPath_ = path; }
     inline int videoStreamIndex() const { return videoStreamIndex_; }
     inline int audioStreamIndex() const { return audioStreamIndex_; }
+
+    // 源流编码 id（无对应流时返回 AV_CODEC_ID_NONE），供 JNI 层读取
+    inline AVCodecID videoCodecId() const {
+        return videoStreamIndex_ >= 0
+             ? fmtCtx_.raw()->streams[videoStreamIndex_]->codecpar->codec_id
+             : AV_CODEC_ID_NONE;
+    }
+    inline AVCodecID audioCodecId() const {
+        return audioStreamIndex_ >= 0
+             ? fmtCtx_.raw()->streams[audioStreamIndex_]->codecpar->codec_id
+             : AV_CODEC_ID_NONE;
+    }
     inline av::AudioDecoderContext &activeAudioDecoder() { return useExtraAudio ? extraAdec_ : adec_; }
 
     /**
@@ -169,6 +181,8 @@ private:
 
     bool inited = false;
     bool useExtraAudio = false;
+    bool streamCopy = false;
+    int streamCopyIndex = -1;
 
     // 解码线程数(初始化输入式同步配置文件)
     uint8_t encodeThreads;
@@ -212,6 +226,7 @@ private:
     // I/O 引用
     androidOutStream &cout;
     androidInStream &cin;
+
 };
 
 extern FFmpeg *ffmpeg;
@@ -227,6 +242,9 @@ Java_com_kgmdecoder_app_Selecting_durationUs(JNIEnv *env, jobject thiz);
 
 extern "C" JNIEXPORT void JNICALL
 Java_com_kgmdecoder_app_MainActivity_releaseFFmpeg(JNIEnv *env, jobject thiz);
+
+extern "C" JNIEXPORT jstring JNICALL
+Java_com_kgmdecoder_app_Selecting_getSuggestedExtension(JNIEnv *env, jobject thiz);
 
 // 释放全局 FFmpeg 实例
 void releaseGlobalFFmpeg();

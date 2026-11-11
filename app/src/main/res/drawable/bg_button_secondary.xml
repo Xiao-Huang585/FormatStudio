@@ -3,7 +3,7 @@
     android:color="@color/ripple_color">
     <item>
         <shape android:shape="rectangle">
-            <solid android:color="@color/btn_secondary_bg" />
+            <solid android:color="@color/btn_play_video_bg" />
             <corners android:radius="12dp" />
         </shape>
     </item>

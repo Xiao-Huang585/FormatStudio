@@ -87,6 +87,7 @@ public class MainActivity extends ComponentActivity {
     public native void passMetadataConfig(String outputPath, String title, String album,
                                           String artist, String albumArtist, String genre, String date, String language);
     public native void passExtraAudioConfig(String outputPath, String audioPath);
+    public native void passOutputPath(String jOutputPath);
     // 传递应用常用路径（替代 C++ 侧硬编码 /sdcard、/storage/emulated/0 等）
     public native void passAppPaths(String externalStorageDir, String downloadDir, String filesDir);
     // 同步打开媒体文件（跳转 Selecting 前调用，使 hasVideo/hasAudio 生效）
@@ -164,7 +165,12 @@ public class MainActivity extends ComponentActivity {
             String function = data.getStringExtra("Function");
             if (function != null && selectedFilePath != null) {
                 Log.d(TAG, "文件: " + selectedFilePath + " 功能: " + function);
-                if ("EncodeWithOtherEncoders".equals(function)) {
+                if ("EncodeWithExtractAudio".equals(function)) {
+                    String outputPath = data.getStringExtra("OutputPath");
+
+                    passOutputPath(outputPath);
+                    passInputToCpp(selectedFilePath + "\n" + function);
+                } else if ("EncodeWithOtherEncoders".equals(function)) {
                     // 编码功能需要额外参数：输出路径 + 视频/音频编码器名
                     String outputPath = data.getStringExtra("OutputPath");
                     String videoCodec = data.getStringExtra("VideoCodec");

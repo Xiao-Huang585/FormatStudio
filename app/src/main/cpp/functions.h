@@ -262,6 +262,9 @@ extern "C" JNIEXPORT void JNICALL
 Java_com_kgmdecoder_app_MainActivity_passExtraAudioConfig(JNIEnv *env, jobject thiz,
                                                           jstring outputPath, jstring audioPath);
 extern "C" JNIEXPORT void JNICALL
+Java_com_kgmdecoder_app_MainActivity_passOutputPath(JNIEnv *env, jobject thiz,
+                                                    jstring jOutputPath);
+extern "C" JNIEXPORT void JNICALL
 Java_com_kgmdecoder_app_MainActivity_passAppPaths(JNIEnv *env, jobject thiz, jstring jExternalStorageDir, jstring jDownloadDir, jstring jFilesDir);
 extern "C" JNIEXPORT jboolean JNICALL
 Java_com_kgmdecoder_app_MainActivity_nativeOpenFile(JNIEnv *env, jobject thiz, jstring jPath);

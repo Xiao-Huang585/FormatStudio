@@ -45,6 +45,7 @@
 
     <string name="Selecting_encodeWithMetadata">修改元数据</string>
     <string name="Selecting_encodeWithAudioFile">外部音频编码</string>
+    <string name="Selecting_encodeWithExtractAudio">截取音频文件</string>
     <string name="Selecting_parametersTitle">设置参数</string>
 
     <string name="Selecting_subtitle">请选择要执行的功能</string>

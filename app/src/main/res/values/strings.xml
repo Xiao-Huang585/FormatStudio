@@ -64,6 +64,8 @@
 
     <string name="Selecting_encodeWithAudioFile">Encode with audio</string>
 
+    <string name="Selecting_encodeWithExtractAudio">Encode with extract audio file</string>
+
     <string name="Selecting_parametersTitle">Set Parameters</string>
 
     <string name="Selecting_subtitle">Please select a function…</string>

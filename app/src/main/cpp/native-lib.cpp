@@ -928,6 +928,32 @@ void cppMain(jobject thiz) {
                     continue;
                 }
 
+                if (functionName == "EncodeWithExtractAudio") {
+                    cout << String("===== 开始提取音频 =====", "===== Start extracting audio =====") << endl;
+                    cout << String("输出路径: ", "Output path: ") << enc_par::g_outputPath << endl;
+                    cout.flush();
+
+                    if (enc_par::g_outputPath.empty()) {
+                        cout << String("输出路径为空, 取消提取", "Output path is empty, canceled") << endl;
+                        cout.flush();
+                        continue;
+                    }
+
+                    int initRet = ffmpeg->openOutput(functionName);
+                    if (initRet != 0) {
+                        cout << String("输出初始化失败, 错误码: ", "Output init failed, error code: ")
+                             << initRet << endl;
+                        finalizeOutput(initRet);
+                        cout.flush();
+                        continue;
+                    }
+
+                    int encRet = ffmpeg->encodeToFile();
+                    finalizeOutput(encRet);
+                    cout.flush();
+                    continue;
+                }
+
                 if (functionName == "PlayVideo" && (ffmpeg->hasVideo() || ffmpeg->hasAudio())) {
                     callJavaClear();
                     bool hasAudio = ffmpeg->hasAudio(), hasVideo = ffmpeg->hasVideo();

@@ -23,12 +23,14 @@ import android.widget.Toast;
 import androidx.activity.ComponentActivity;
 
 enum FunctionWindow {
-    EXTRA_AUDIO, METADATA, BRIGHTNESS, TRIM, COMPRESS, ENCODER, NONE
+    EXTRACT_AUDIO, EXTRA_AUDIO, METADATA, BRIGHTNESS, TRIM, COMPRESS, ENCODER, NONE
 }
 
 public class Selecting extends ComponentActivity {
+    private ImageButton backButton;
     private Button showMediaInfoBtn;
     private Button playVideoBtn;
+    private Button encodeWithExtractAudioBtn;
     private Button encodeWithOtherEncoderBtn;
     private Button encodeWithCompressBtn;
     private Button encodeWithTrimBtn;
@@ -72,8 +74,10 @@ public class Selecting extends ComponentActivity {
         inputFilePath = getIntent().getStringExtra("InputPath");
         if (inputFilePath == null) inputFilePath = "";
 
+        backButton = findViewById(R.id.btnBack);
         showMediaInfoBtn = findViewById(R.id.ShowMediaInfo);
         playVideoBtn = findViewById(R.id.PlayVideo);
+        encodeWithExtractAudioBtn = findViewById(R.id.EncodeWithExtractAudio);
         encodeWithOtherEncoderBtn = findViewById(R.id.EncodeWithOtherEncoders);
         encodeWithCompressBtn = findViewById(R.id.EncodeWithCompress);
         encodeWithTrimBtn = findViewById(R.id.EncodeWithTrim);
@@ -101,6 +105,18 @@ public class Selecting extends ComponentActivity {
             encodeWithExtraAudioBtn.setVisibility(View.GONE);
         }
 
+        if (!hasAudio()) {
+            encodeWithExtractAudioBtn.setVisibility(View.GONE);
+        }
+
+        if (hasVideo()) {
+            encodeWithMetadataBtn.setVisibility(View.GONE);
+        }
+
+        backButton.setOnClickListener(v -> {
+            finish();
+        });
+
         showMediaInfoBtn.setOnClickListener(v -> {
             Intent res = new Intent();
             res.putExtra("Function", "GetMediaInfo");
@@ -115,6 +131,12 @@ public class Selecting extends ComponentActivity {
             finish();
         });
 
+        encodeWithExtractAudioBtn.setOnClickListener(v -> {
+                showParamWindow(R.layout.layout_extract_audio_params, getString(R.string.Selecting_parametersTitle));
+                window = FunctionWindow.EXTRACT_AUDIO;
+            }
+        );
+
         // 【修改】调用通用方法加载编码器子布局，不再直接setVisible
         encodeWithOtherEncoderBtn.setOnClickListener(v -> {
                 showParamWindow(R.layout.layout_encoder_params, getString(R.string.Selecting_parametersTitle));
@@ -125,7 +147,7 @@ public class Selecting extends ComponentActivity {
         encodeWithCompressBtn.setOnClickListener(v -> {
                     showParamWindow(R.layout.layout_compress_params, getString(R.string.Selecting_parametersTitle));
                     window = FunctionWindow.COMPRESS;
-                }
+            }
         );
 
         encodeWithTrimBtn.setOnClickListener(v -> {
@@ -138,7 +160,7 @@ public class Selecting extends ComponentActivity {
                 showParamWindow(R.layout.layout_brightness_params, getString(R.string.Selecting_parametersTitle));
                 window = FunctionWindow.BRIGHTNESS;
                 // brightness 输入框限制 -128~127
-                EditText etBrightness = currentSubView.<EditText>findViewById(R.id.et_brightness);
+                EditText etBrightness = currentSubView.findViewById(R.id.et_brightness);
                 etBrightness.setFilters(new android.text.InputFilter[]{ (source, start, end, dest, dstart, dend) -> {
                     String newVal = dest.subSequence(0, dstart) + source.toString() + dest.subSequence(dend, dest.length());
                     if (newVal.isEmpty() || newVal.equals("-")) return null; // 允许中间状态
@@ -176,6 +198,23 @@ public class Selecting extends ComponentActivity {
 
         // 确认编码按钮
         btnConfirmEncode.setOnClickListener(v -> {
+            if (window == FunctionWindow.EXTRACT_AUDIO) {
+                if (currentSubView == null) return;
+
+                EditText etOutputPath = currentSubView.findViewById(R.id.et_output_path);
+                String outputPath = etOutputPath.getText().toString().trim();
+
+                if (outputPath.isEmpty()) {
+                    Toast.makeText(this, getString(R.string.Selecting_toast_emptyOutputPath), Toast.LENGTH_SHORT).show();
+                    return;
+                }
+
+                Intent res = new Intent();
+                res.putExtra("Function", "EncodeWithExtractAudio");
+                res.putExtra("OutputPath", outputPath);
+                setResult(RESULT_OK, res);
+                finish();
+            }
             if (window == FunctionWindow.ENCODER) {
                 if (currentSubView == null) return;
 
@@ -577,4 +616,5 @@ public class Selecting extends ComponentActivity {
     public native boolean hasAudio();
     public native long durationUs();
     public native boolean checkEnableExperimentalFunction();
+    public native String getSuggestedExtension(boolean wantVideo, boolean wantAudio);
 }

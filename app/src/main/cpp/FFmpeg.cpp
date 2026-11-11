@@ -253,6 +253,10 @@ int FFmpeg::openOutput(const std::string& functionName) {
         return -EINVAL;
     }
 
+    // 每次初始化输出前重置纯复制状态，避免上一次"提取音轨"影响后续编码
+    streamCopy = false;
+    streamCopyIndex = -1;
+
     // ---------- 参数准备：按功能名分派，默认沿用源参数 ----------
     AVCodecID videoID = AV_CODEC_ID_NONE;
     AVCodecID audioID = AV_CODEC_ID_NONE;
@@ -384,6 +388,8 @@ int FFmpeg::openOutput(const std::string& functionName) {
                  << endl;
         }
         cout.flush();
+
+
     } else if (functionName == "EncodeWithExtraAudio") {
         if (!hasVideo()) {
             cout << String("缺少视频流...", "No video stream...") << endl;
@@ -454,6 +460,22 @@ int FFmpeg::openOutput(const std::string& functionName) {
         keepSourceChannelLayout = true;
         copySourceMetadata = true;
         presetStr = "veryfast";
+    } else if (functionName == "EncodeWithExtractAudio") {
+        // 纯复制（remux）：把源音频流原样搬进新容器，不建编码器
+        if (!hasAudio()) {
+            cout << String("缺少音频流...", "No audio stream...") << endl;
+            LOGD("缺少音频流...");
+            callJavaSetProgress(EncodeState::Failed);
+            return -EINVAL;
+        }
+        streamCopy = true;
+        streamCopyIndex = audioStreamIndex_;
+        audioID = AV_CODEC_ID_NONE;   // 置空后 wantAudio 为 false，跳过编码器初始化
+        videoID = AV_CODEC_ID_NONE;
+        copySourceMetadata = true;    // 保留源音频的 tag（mp3/flac 等）
+        presetStr = "veryfast";
+
+        
     } else if (functionName == "EncodeWithTrim" ||
                functionName == "EncodeWithBrightness" ||
                functionName == "EncodeWithMetadata") {
@@ -566,7 +588,7 @@ int FFmpeg::openOutput(const std::string& functionName) {
         LOGD("容器不支持音频编码器: %s, 已跳过音频流", avcodec_get_name(audioID));
         wantAudio = false;
     }
-    if (!wantVideo && !wantAudio) {
+    if (!streamCopy && !wantVideo && !wantAudio) {
         cout << String("没有可编码的音视频流...", "No audio/video stream to encode...") << endl;
         LOGD("没有可编码的音视频流...");
         callJavaSetProgress(EncodeState::Failed);
@@ -582,6 +604,42 @@ int FFmpeg::openOutput(const std::string& functionName) {
         LOGD("打开输出文件失败...");
         callJavaSetProgress(EncodeState::Failed);
         return ec.value();
+    }
+
+    // ========== 纯复制（提取音轨）：建输出流并复制源音频参数 ==========
+    if (streamCopy) {
+        AVStream* inSt = fmtCtx_.raw()->streams[streamCopyIndex];
+        AVCodecParameters* srcPar = inSt->codecpar;
+
+        // 容器与源编码兼容性检查（如 AAC 不能直接写入 .mp3）
+        if (avformat_query_codec(outFmtCtx_.raw()->oformat, srcPar->codec_id,
+                                 FF_COMPLIANCE_NORMAL) == 0) {
+            cout << String("输出容器不支持该音频编码: ", "Container doesn't support audio codec: ")
+                 << avcodec_get_name(srcPar->codec_id)
+                 << String("，请更换输出扩展名", ", please change output extension") << endl;
+            LOGD("输出容器不支持音频编码器: %s", avcodec_get_name(srcPar->codec_id));
+            callJavaSetProgress(EncodeState::Failed);
+            return -EINVAL;
+        }
+
+        av::Stream outStream = outFmtCtx_.addStream();
+        if (!outStream.isValid()) {
+            cout << String("创建输出音频流失败", "Fail to create output audio stream") << endl;
+            callJavaSetProgress(EncodeState::Failed);
+            return -ENOMEM;
+        }
+
+        avcodec_parameters_copy(outStream.raw()->codecpar, srcPar);  // extradata/采样率/声道全部继承
+        outStream.raw()->codecpar->codec_tag = 0;                    // 交给 muxer 选择 tag
+        outStream.raw()->time_base = inSt->time_base;
+        outAStream_ = outStream;
+
+        cout << String("提取音频: ", "Extract audio: ") << avcodec_get_name(srcPar->codec_id)
+             << " " << srcPar->sample_rate << " Hz" << endl;
+        LOGI("提取音频: codec=%s, %d Hz, %d ch",
+             avcodec_get_name(srcPar->codec_id), srcPar->sample_rate,
+             srcPar->ch_layout.nb_channels);
+        cout.flush();
     }
 
     const bool needGlobalHeader = !!(outFmtCtx_.raw()->oformat->flags & AVFMT_GLOBALHEADER);
@@ -1169,6 +1227,72 @@ int FFmpeg::encodeToFile(const EncodeOptions& opts) {
         return -EINVAL;
     }
 
+    // ========== 纯复制（提取音轨）：不解码、不编码，逐包搬运 ==========
+    if (streamCopy) {
+        AVStream* inSt  = fmtCtx_.raw()->streams[streamCopyIndex];
+        AVStream* outSt = outFmtCtx_.raw()->streams[0];
+        const auto totalDur = getDuration();   // std::optional<uint64_t>
+
+        int64_t lastPercent = -1;
+        int64_t lastPts = AV_NOPTS_VALUE;
+        auto lastProgressTime = std::chrono::steady_clock::now();
+
+        while (true) {
+            std::error_code readEc;
+            av::Packet pkt = fmtCtx_.readPacket(readEc);
+            if (readEc || !pkt) break;
+            if (pkt.streamIndex() != streamCopyIndex) continue;   // 丢弃视频/字幕等其他流
+
+            // 源流时间基 → 输出流时间基
+            av_packet_rescale_ts(pkt.raw(), inSt->time_base, outSt->time_base);
+            pkt.raw()->stream_index = 0;   // 输出只有一条流
+            pkt.raw()->pos = -1;
+            if (pkt.raw()->pts != AV_NOPTS_VALUE) lastPts = pkt.raw()->pts;
+
+            std::error_code writeEc;
+            outFmtCtx_.writePacket(pkt, writeEc);
+            if (writeEc) {
+                LOGD("写包失败: %s", writeEc.message().c_str());
+                continue;
+            }
+
+            // 进度（100ms 节流）
+            const auto now = std::chrono::steady_clock::now();
+            if (totalDur && *totalDur > 0 && lastPts != AV_NOPTS_VALUE &&
+                std::chrono::duration_cast<std::chrono::milliseconds>(now - lastProgressTime).count() >= 100) {
+                int64_t ptsUs = av_rescale_q(lastPts, outSt->time_base, AV_TIME_BASE_Q);
+                int percent = (int)(ptsUs * 100 / (int64_t)*totalDur);
+                if (percent > 100) percent = 100;
+                if (percent > lastPercent) {
+                    cout << String("进度: ", "Progress: ") << percent << "%" << endl;
+                    callJavaSetProgress(EncodeState::Encoding, ptsUs / 1000, *totalDur / 1000, percent);
+                    lastPercent = percent;
+                    lastProgressTime = now;
+                }
+            }
+        }
+
+        // 修正流 duration（部分 muxer 依赖该字段，需在 writeTrailer 之前设置）
+        if (lastPts != AV_NOPTS_VALUE) outSt->duration = lastPts;
+
+        std::error_code trailerEc;
+        outFmtCtx_.writeTrailer(trailerEc);
+        if (trailerEc) {
+            cout << String("写文件尾失败: ", "Fail to write trailer: ") << trailerEc.message() << endl;
+            callJavaSetProgress(EncodeState::Failed);
+            return trailerEc.value();
+        }
+
+        if (totalDur && *totalDur > 0) {
+            cout << String("进度: 100%", "Progress: 100%") << endl;
+            callJavaSetProgress(EncodeState::Encoding, *totalDur / 1000, *totalDur / 1000, 100);
+        }
+        callJavaSetProgress(EncodeState::Done);
+        cout << String("音频提取完成", "Audio extraction finished") << endl;
+        cout.flush();
+        return 0;
+    }
+
     bool videoStreamOk = venc_.isOpened() && outVStream_.isValid();
     bool audioStreamOk = aenc_.isOpened() && outAStream_.isValid();
 
@@ -1554,9 +1678,6 @@ int FFmpeg::encodeToFile(const EncodeOptions& opts) {
                 int percent = (int)(elapsedUs * 100 / totalDurationUs);
                 if (percent > 100) percent = 100;
                 if (percent > lastPercent) {
-                    cout << String("进度: ", "Progress: ") << percent << "%  ("
-                         << elapsedUs / 1000000 << "s / " << totalDurationUs / 1000000 << "s)"
-                         << endl;
                     callJavaSetProgress(EncodeState::Encoding, currentTimeUs / 1000,
                                         totalDurationUs / 1000, percent);
                     lastPercent = percent;
@@ -1746,6 +1867,66 @@ Java_com_kgmdecoder_app_Selecting_durationUs(JNIEnv *env, jobject thiz) {
 extern "C" JNIEXPORT void JNICALL
 Java_com_kgmdecoder_app_MainActivity_releaseFFmpeg(JNIEnv *env, jobject thiz) {
     releaseGlobalFFmpeg();
+}
+
+// 根据编码组合推荐输出扩展名（纯逻辑，便于 JNI 包装）
+static const char *suggestedExtensionFor(AVCodecID video_id, AVCodecID audio_id) {
+    const bool has_video = video_id != AV_CODEC_ID_NONE;
+    const bool has_audio = audio_id != AV_CODEC_ID_NONE;
+
+    // 纯音频
+    if (!has_video)
+    {
+        switch (audio_id)
+        {
+            case AV_CODEC_ID_MP3:      return "mp3";
+            case AV_CODEC_ID_AAC:      return "m4a";
+            case AV_CODEC_ID_FLAC:     return "flac";
+            case AV_CODEC_ID_OPUS:
+            case AV_CODEC_ID_VORBIS:   return "ogg";
+            default:                   return "mkv";
+        }
+    }
+
+    // 纯视频
+    if (!has_audio)
+    {
+        switch (video_id)
+        {
+            case AV_CODEC_ID_H264:
+            case AV_CODEC_ID_HEVC:
+            case AV_CODEC_ID_AV1:      return "mp4";
+            case AV_CODEC_ID_VP8:
+            case AV_CODEC_ID_VP9:      return "webm";
+            default:                   return "mkv";
+        }
+    }
+
+    // 音视频都存在，优先 mp4：只放行 H264/HEVC/AV1 + AAC/MP3
+    bool vid_ok_mp4 = (video_id == AV_CODEC_ID_H264 || video_id == AV_CODEC_ID_HEVC || video_id == AV_CODEC_ID_AV1);
+    bool aud_ok_mp4 = (audio_id == AV_CODEC_ID_AAC || audio_id == AV_CODEC_ID_MP3);
+    if (vid_ok_mp4 && aud_ok_mp4)
+    {
+        return "mp4";
+    }
+
+    // webm 组合 VP8/VP9 + Opus/Vorbis
+    bool vid_ok_webm = (video_id == AV_CODEC_ID_VP8 || video_id == AV_CODEC_ID_VP9);
+    bool aud_ok_webm = (audio_id == AV_CODEC_ID_OPUS || audio_id == AV_CODEC_ID_VORBIS);
+    if (vid_ok_webm && aud_ok_webm)
+    {
+        return "webm";
+    }
+
+    // 其余全部兜底 mkv
+    return "mkv";
+}
+
+extern "C" JNIEXPORT jstring JNICALL
+Java_com_kgmdecoder_app_Selecting_getSuggestedExtension(JNIEnv *env, jobject) {
+    if (!ffmpeg) return env->NewStringUTF("mkv");
+    const char *ext = suggestedExtensionFor(ffmpeg->videoCodecId(), ffmpeg->audioCodecId());
+    return env->NewStringUTF(ext);
 }
 
 void releaseGlobalFFmpeg() {
