@@ -30,6 +30,7 @@
 
     <string name="Selecting_playVideo">Play file</string>
 
+    <string name="Selecting_re_encode">Re-encode</string>
     <string name="Selecting_encodeWithCompress">Compress file</string>
 
     <string name="Selecting_encodeWithOtherEncoders">Use other encoder to encode</string>
@@ -51,6 +52,7 @@
 
     <string name="Selecting_audioEncoderLabel">Audio encoder</string>
 
+    <string name="Selecting_remuxLabel">Remux format</string>
     <string name="Selecting_setCompressLevel">Set compress level</string>
 
     <string name="Selecting_setTrimStartTime">Start time(sec)</string>
@@ -74,6 +76,7 @@
     <string name="Selecting_toast_emptyOutputPath">Please enter output path</string>
 
     <string name="Selecting_toast_noStream">File contains no encodable audio/video stream</string>
+    <string name="Selecting_toast_aviUnsupported">AVI does not support B-frames of H.264/HEVC, remuxing may fail. Please choose MKV or MP4.</string>
 
     <string name="Selecting_toast_invalidCompressLevel">Please enter a number from 1 to 10 (inclusive)</string>
 
@@ -99,5 +102,6 @@
     <string name="MainActivity_encoding">Encoding</string>
     <string name="MainActivity_finalizing">Finalizing</string>
     <string name="MainActivity_done">Done</string>
+    <string name="Selecting_remux">Remux</string>
 </resources>
 

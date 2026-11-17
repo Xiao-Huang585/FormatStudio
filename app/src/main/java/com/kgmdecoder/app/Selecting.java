@@ -9,6 +9,7 @@ import android.view.ViewGroup;
 import android.view.inputmethod.EditorInfo;
 import android.view.animation.AccelerateInterpolator;
 import android.view.animation.DecelerateInterpolator;
+import android.widget.Adapter;
 import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
@@ -22,8 +23,11 @@ import android.widget.Toast;
 
 import androidx.activity.ComponentActivity;
 
+import com.google.android.material.tabs.TabLayout;
+
 enum FunctionWindow {
-    EXTRACT_AUDIO, EXTRA_AUDIO, METADATA, BRIGHTNESS, TRIM, COMPRESS, ENCODER, NONE
+    REMUX, EXTRACT_AUDIO, EXTRA_AUDIO, METADATA, BRIGHTNESS,
+    TRIM, COMPRESS, ENCODER, NONE
 }
 
 public class Selecting extends ComponentActivity {
@@ -45,13 +49,20 @@ public class Selecting extends ComponentActivity {
     private FrameLayout contentPlaceholder;
     private TextView tvParametersTitle;
 
+    // 切换"重新编码"和"修改封装格式"的Tab
+    private TabLayout paramTabs;
+
     // 状态变量，保存选择的编码配置
     private String selectedVideoCodec = "";
     private String selectedAudioCodec = "";
+    private String selectedRemuxer    = "";
 
     // 流信息（由 native hasVideo()/hasAudio() 提供）
     private boolean fileHasVideo = false;
     private boolean fileHasAudio = false;
+    private boolean remuxMode = false;
+    // 本次打开窗口是否已经初始化过重封装格式下拉框
+    private boolean remuxInitialized = false;
 
     // 保存当前已经加载的子view，供确认按钮读取控件
     private View currentSubView = null;
@@ -84,6 +95,9 @@ public class Selecting extends ComponentActivity {
         encodeWithBrightnessBtn = findViewById(R.id.EncodeWithBrightness);
         encodeWithMetadataBtn = findViewById(R.id.EncodeWithMetadata);
         encodeWithExtraAudioBtn = findViewById(R.id.EncodeWithExtraAudio);
+
+        // 窗口的tab
+        paramTabs = findViewById(R.id.parameters_tab);
 
 
         // 外壳控件
@@ -139,8 +153,9 @@ public class Selecting extends ComponentActivity {
 
         // 【修改】调用通用方法加载编码器子布局，不再直接setVisible
         encodeWithOtherEncoderBtn.setOnClickListener(v -> {
-                showParamWindow(R.layout.layout_encoder_params, getString(R.string.Selecting_parametersTitle));
+                remuxMode = false;
                 window = FunctionWindow.ENCODER;
+                showParamWindow(R.layout.layout_encoder_params, getString(R.string.Selecting_parametersTitle));
             }
         );
 
@@ -236,6 +251,30 @@ public class Selecting extends ComponentActivity {
                 res.putExtra("OutputPath", outputPath);
                 res.putExtra("VideoCodec", selectedVideoCodec);
                 res.putExtra("AudioCodec", selectedAudioCodec);
+                setResult(RESULT_OK, res);
+                finish();
+            }
+            if (window == FunctionWindow.REMUX) {
+                if (currentSubView == null) return;
+
+                EditText etOutputPath = currentSubView.findViewById(R.id.et_output_path);
+                String outputPath = etOutputPath.getText().toString().trim();
+
+                if (outputPath.isEmpty()) {
+                    Toast.makeText(this, R.string.Selecting_toast_emptyOutputPath, Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                if (selectedRemuxer.isEmpty()) {
+                    Toast.makeText(this, R.string.Selecting_toast_noStream, Toast.LENGTH_SHORT).show();
+                    return;
+                }
+
+                // 用所选容器修正输出扩展名，C++ 端据此自动选择封装格式
+                outputPath = withExtension(outputPath, extensionForRemuxer(selectedRemuxer));
+
+                Intent res = new Intent();
+                res.putExtra("Function", "EncodeWithRemux");
+                res.putExtra("OutputPath", outputPath);
                 setResult(RESULT_OK, res);
                 finish();
             }
@@ -409,6 +448,7 @@ public class Selecting extends ComponentActivity {
 
         // 如果打开的是编码器参数布局，在这里初始化spinner
         if (layoutId == R.layout.layout_encoder_params) {
+            remuxInitialized = false;
             initEncoderSubView(currentSubView);
         }
 
@@ -432,6 +472,9 @@ public class Selecting extends ComponentActivity {
             pickerBtn.setTargetEditText(currentSubView.findViewById(R.id.et_audioPath));
         }
 
+        // 设置tab的分支
+        setupTabs();
+
 
         // 入场动画：上滑 + 轻微缩放 + 淡入
         isParamAnimating = true;
@@ -451,6 +494,92 @@ public class Selecting extends ComponentActivity {
                 .setInterpolator(new DecelerateInterpolator(1.5f))
                 .withEndAction(() -> isParamAnimating = false)
                 .start();
+    }
+
+    /**
+     * 设置tab的内容
+     */
+    private void setupTabs() {
+        paramTabs.clearOnTabSelectedListeners();
+        paramTabs.removeAllTabs();
+        if (window == FunctionWindow.ENCODER || window == FunctionWindow.REMUX) {
+            // 默认第一个 tab 是"重新编码"
+            paramTabs.addTab(paramTabs.newTab().setText(R.string.Selecting_re_encode));
+            paramTabs.addTab(paramTabs.newTab().setText(R.string.Selecting_remux));
+            paramTabs.setVisibility(View.VISIBLE);
+
+            // 先选中再注册监听，避免程序性选中回调
+            paramTabs.getTabAt(0).select();
+            applyRemuxMode(false);
+
+            paramTabs.addOnTabSelectedListener(new TabLayout.OnTabSelectedListener() {
+                @Override
+                public void onTabSelected(TabLayout.Tab tab) {
+                    applyRemuxMode(tab.getPosition() == 1);
+                }
+
+                @Override
+                public void onTabUnselected(TabLayout.Tab tab) {
+                }
+
+                @Override
+                public void onTabReselected(TabLayout.Tab tab) {
+                }
+            });
+        } else {
+            // 其它功能窗口不显示顶部选项
+            remuxMode = false;
+            paramTabs.setVisibility(View.GONE);
+        }
+    }
+
+    /**
+     * 切换重新编码 / 重封装
+     * @param remux 是否使用 remux 重封装
+     */
+    private void applyRemuxMode(boolean remux) {
+        remuxMode = remux;
+        window = remux ? FunctionWindow.REMUX : FunctionWindow.ENCODER;
+        LinearLayout vGroup = currentSubView.findViewById(R.id.video_codec_group);
+        LinearLayout aGroup = currentSubView.findViewById(R.id.audio_codec_group);
+        LinearLayout remuxGroup = currentSubView.findViewById(R.id.remux_group);
+
+        if (vGroup != null)
+            vGroup.setVisibility(remux ? View.GONE : (fileHasVideo ? View.VISIBLE : View.GONE));
+        if (aGroup != null)
+            aGroup.setVisibility(remux ? View.GONE : (fileHasAudio ? View.VISIBLE : View.GONE));
+        if (remuxGroup != null)
+            remuxGroup.setVisibility(remux ? View.VISIBLE : View.GONE);
+
+        // 第一次进入重封装页时才初始化格式下拉框，避免来回切换重置用户选择
+        if (remux && !remuxInitialized) {
+            remuxInitialized = true;
+            initEncoderSubView(currentSubView);
+        }
+    }
+
+    /**
+     * muxer 名转输出扩展名
+     */
+    private static String extensionForRemuxer(String muxer) {
+        switch (muxer) {
+            case "matroska":
+                return "mkv";
+            case "adts":
+                return "aac";
+            default:
+                return muxer;
+        }
+    }
+
+    /**
+     * 替换路径的扩展名
+     */
+    private static String withExtension(String path, String ext) {
+        int slash = path.lastIndexOf('/');
+        int dot = path.lastIndexOf('.');
+        if (dot > slash) path = path.substring(0, dot);
+        return path + "." + ext;
     }
 
     /**
@@ -519,86 +648,201 @@ public class Selecting extends ComponentActivity {
                     parametersWindow.setScaleY(1f);
                     parametersWindow.setAlpha(1f);
                     window = FunctionWindow.NONE;
+                    remuxMode = false;
+                    remuxInitialized = false;
                     isParamAnimating = false;
                 })
                 .start();
+    }
+
+    private String getFilePathWithoutExt(String path) {
+        if (path == null || path.isEmpty()) return path;
+
+        // 先找到最后一个路径分隔符，只看文件名部分
+        int sep = Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\'));
+        String fileName = path.substring(sep + 1);
+
+        int dot = fileName.lastIndexOf('.');
+        // dot == 0 说明是 .xxx 隐藏文件，不处理
+        if (dot <= 0) {
+            return path;
+        }
+        // 拼接目录 + 去掉扩展名的文件名
+        String dir = path.substring(0, sep + 1);
+        return dir + fileName.substring(0, dot);
     }
 
     /**
      * 初始化编码器子布局内的控件（spinner、显示隐藏分组）
      */
     private void initEncoderSubView(View subView) {
-        LinearLayout videoCodecGroup = subView.<LinearLayout>findViewById(R.id.video_codec_group);
-        Spinner spinnerVideoCodec = subView.<Spinner>findViewById(R.id.spinner_video_codec);
-        LinearLayout audioCodecGroup = subView.<LinearLayout>findViewById(R.id.audio_codec_group);
-        Spinner spinnerAudioCodec = subView.<Spinner>findViewById(R.id.spinner_audio_codec);
+        LinearLayout videoCodecGroup = subView.findViewById(R.id.video_codec_group);
+        Spinner spinnerVideoCodec    = subView.findViewById(R.id.spinner_video_codec);
+        LinearLayout audioCodecGroup = subView.findViewById(R.id.audio_codec_group);
+        Spinner spinnerAudioCodec    = subView.findViewById(R.id.spinner_audio_codec);
+        LinearLayout remuxGroup      = subView.findViewById(R.id.remux_group);
+        Spinner spinnerFormat        = subView.findViewById(R.id.spinner_format);
+        EditText etOutputPath        = subView.findViewById(R.id.et_output_path);
 
-        // 视频编码器
-        if (fileHasVideo) {
-            videoCodecGroup.setVisibility(View.VISIBLE);
-            final String[] videoNames = {"libx264", "libx265", "mpeg4", "mpeg2video"};
-            String[] videoLabels = {
-                    "H.264 (AVC)",
-                    "H.265 (HEVC)",
-                    "MPEG-4",
-                    "MPEG-2"
-            };
-            ArrayAdapter<String> vAdapter = new ArrayAdapter<>(
-                    this, R.layout.spinner_item, videoLabels);
-            vAdapter.setDropDownViewResource(R.layout.spinner_drop_item);
-            spinnerVideoCodec.setAdapter(vAdapter);
-            spinnerVideoCodec.setSelection(0);
-            selectedVideoCodec = videoNames[0];
+        // 使用编码器重新编码
+        if (!remuxMode) {
+            // 视频编码器
+            if (fileHasVideo) {
+                videoCodecGroup.setVisibility(View.VISIBLE);
+                final String[] videoNames = {"libx264", "libx265", "mpeg4", "mpeg2video"};
+                String[] videoLabels = {
+                        "H.264 (AVC)",
+                        "H.265 (HEVC)",
+                        "MPEG-4",
+                        "MPEG-2"
+                };
+                ArrayAdapter<String> vAdapter = new ArrayAdapter<>(
+                        this, R.layout.spinner_item, videoLabels);
+                vAdapter.setDropDownViewResource(R.layout.spinner_drop_item);
+                spinnerVideoCodec.setAdapter(vAdapter);
+                spinnerVideoCodec.setSelection(0);
+                selectedVideoCodec = videoNames[0];
 
-            spinnerVideoCodec.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
-                @Override
-                public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
-                    selectedVideoCodec = videoNames[position];
-                }
-                @Override
-                public void onNothingSelected(AdapterView<?> parent) {
-                    selectedVideoCodec = videoNames[0];
-                }
-            });
-        } else {
-            videoCodecGroup.setVisibility(View.GONE);
-            selectedVideoCodec = "";
-        }
+                spinnerVideoCodec.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+                    @Override
+                    public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
+                        selectedVideoCodec = videoNames[position];
+                    }
 
-        // 音频编码器
-        if (fileHasAudio) {
-            audioCodecGroup.setVisibility(View.VISIBLE);
-            final String[] audioNames = {"aac", "libmp3lame", "pcm_s16le", "flac", "opus",
-                    "pcm_s24le", "vorbis"};
-            String[] audioLabels = {
-                    "AAC (aac)",
-                    "MP3 (libmp3lame)",
-                    "PCM 16bit (pcm_s16le)",
-                    "FLAC (flac)",
-                    "OPUS",
-                    "PCM 24bit (pcm_s24le)",
-                    "VORBIS"
-            };
-            ArrayAdapter<String> aAdapter = new ArrayAdapter<>(
-                    this, R.layout.spinner_item, audioLabels);
-            aAdapter.setDropDownViewResource(R.layout.spinner_drop_item);
-            spinnerAudioCodec.setAdapter(aAdapter);
-            spinnerAudioCodec.setSelection(0);
-            selectedAudioCodec = audioNames[0];
+                    @Override
+                    public void onNothingSelected(AdapterView<?> parent) {
+                        selectedVideoCodec = videoNames[0];
+                    }
+                });
+            } else {
+                videoCodecGroup.setVisibility(View.GONE);
+                selectedVideoCodec = "";
+            }
 
-            spinnerAudioCodec.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
-                @Override
-                public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
-                    selectedAudioCodec = audioNames[position];
-                }
-                @Override
-                public void onNothingSelected(AdapterView<?> parent) {
-                    selectedAudioCodec = audioNames[0];
-                }
-            });
-        } else {
-            audioCodecGroup.setVisibility(View.GONE);
-            selectedAudioCodec = "";
+            // 音频编码器
+            if (fileHasAudio) {
+                audioCodecGroup.setVisibility(View.VISIBLE);
+                final String[] audioNames = {"aac", "libmp3lame", "pcm_s16le", "flac", "opus",
+                        "pcm_s24le", "vorbis"};
+                String[] audioLabels = {
+                        "AAC (aac)",
+                        "MP3 (libmp3lame)",
+                        "PCM 16bit (pcm_s16le)",
+                        "FLAC (flac)",
+                        "OPUS",
+                        "PCM 24bit (pcm_s24le)",
+                        "VORBIS"
+                };
+                ArrayAdapter<String> aAdapter = new ArrayAdapter<>(
+                        this, R.layout.spinner_item, audioLabels);
+                aAdapter.setDropDownViewResource(R.layout.spinner_drop_item);
+                spinnerAudioCodec.setAdapter(aAdapter);
+                spinnerAudioCodec.setSelection(0);
+                selectedAudioCodec = audioNames[0];
+
+                spinnerAudioCodec.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+                    @Override
+                    public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
+                        selectedAudioCodec = audioNames[position];
+                    }
+
+                    @Override
+                    public void onNothingSelected(AdapterView<?> parent) {
+                        selectedAudioCodec = audioNames[0];
+                    }
+                });
+            } else {
+                audioCodecGroup.setVisibility(View.GONE);
+                selectedAudioCodec = "";
+            }
+        } else { // 重封装
+            if (fileHasVideo) {
+                final String[] remuxerNames = {
+                        "matroska", "mp4", "mov",
+                        "avi"
+                };
+                final String[] formatLabels = {
+                        "MKV", "MP4", "MOV",
+                        "AVI"
+                };
+                final String[] formatNames = {
+                        ".mkv", ".mp4", ".mov",
+                        ".avi"
+                };
+
+                ArrayAdapter<String> aAdapter = new ArrayAdapter<>(
+                        this, R.layout.spinner_item, formatLabels);
+                aAdapter.setDropDownViewResource(R.layout.spinner_drop_item);
+                spinnerFormat.setAdapter(aAdapter);
+                spinnerFormat.setSelection(0);
+                selectedRemuxer = remuxerNames[0];
+
+                spinnerFormat.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+                    @Override
+                    public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
+                        selectedRemuxer = remuxerNames[position];
+                        etOutputPath.setText(
+                                getFilePathWithoutExt(etOutputPath.getText().toString().trim()) + formatNames[position]
+                        );
+                        if ("avi".equals(selectedRemuxer)) {
+                            Toast.makeText(Selecting.this, R.string.Selecting_toast_aviUnsupported,
+                                    Toast.LENGTH_LONG).show();
+                        }
+                    }
+
+                    @Override
+                    public void onNothingSelected(AdapterView<?> parent) {
+                        selectedRemuxer = remuxerNames[0];
+                        etOutputPath.setText(
+                                getFilePathWithoutExt(etOutputPath.getText().toString().trim()) + formatNames[0]
+                        );
+                    }
+                });
+            }
+
+           else {
+                final String[] remuxerNames = {
+                        "matroska", "mp3", "adts",
+                        "wav", "ogg"
+                };
+                final String[] formatLabels = {
+                        "MKA", "MP3", "AAC",
+                        "WAV", "OGG/OGA"
+                };
+                final String[] formatNames = {
+                        ".mka", ".mp3", ".aac",
+                        ".wav", ".ogg"
+                };
+
+                ArrayAdapter<String> aAdapter = new ArrayAdapter<>(
+                        this, R.layout.spinner_item, formatLabels);
+                aAdapter.setDropDownViewResource(R.layout.spinner_drop_item);
+                spinnerFormat.setAdapter(aAdapter);
+                spinnerFormat.setSelection(0);
+                selectedRemuxer = remuxerNames[0];
+
+                spinnerFormat.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+                    @Override
+                    public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
+                        selectedRemuxer = remuxerNames[position];
+                        etOutputPath.setText(
+                                getFilePathWithoutExt(etOutputPath.getText().toString().trim()) + formatNames[position]
+                        );
+                        if ("avi".equals(selectedRemuxer)) {
+                            Toast.makeText(Selecting.this, R.string.Selecting_toast_aviUnsupported,
+                                    Toast.LENGTH_LONG).show();
+                        }
+                    }
+
+                    @Override
+                    public void onNothingSelected(AdapterView<?> parent) {
+                        selectedRemuxer = remuxerNames[0];
+                        etOutputPath.setText(
+                                getFilePathWithoutExt(etOutputPath.getText().toString().trim()) + formatNames[0]
+                        );
+                    }
+                });
+            }
         }
     }
 

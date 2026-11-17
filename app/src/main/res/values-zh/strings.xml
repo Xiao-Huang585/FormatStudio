@@ -39,6 +39,7 @@
 
     <string name="Selecting_encodeWithOtherEncoders">使用其他编码器编码</string>
 
+    <string name="Selecting_re_encode">重新编码</string>
     <string name="Selecting_encodeWithCompress">压缩文件</string>
 
     <string name="Selecting_encodeWithTrim">截断时长</string>
@@ -58,6 +59,7 @@
 
     <string name="Selecting_audioEncoderLabel">音频编码器</string>
 
+    <string name="Selecting_remuxLabel">重封装类型</string>
     <string name="Selecting_setCompressLevel">设置压缩等级</string>
 
     <string name="Selecting_setTrimStartTime">开始时间(秒)</string>
@@ -82,6 +84,7 @@
     <string name="Selecting_toast_emptyOutputPath">请输入输出路径</string>
 
     <string name="Selecting_toast_noStream">文件不含可编码的音视频流</string>
+    <string name="Selecting_toast_aviUnsupported">AVI 不支持 H.264/HEVC 的 B 帧，重封装可能失败，建议改用 MKV 或 MP4</string>
 
     <string name="Selecting_toast_invalidCompressLevel">请指定1~10(包括1和10)的数字</string>
 
@@ -106,5 +109,6 @@
     <string name="MainActivity_encoding">编码中</string>
     <string name="MainActivity_finalizing">结束中</string>
     <string name="MainActivity_done">完成</string>
+    <string name="Selecting_remux">重封装</string>
 </resources>
 

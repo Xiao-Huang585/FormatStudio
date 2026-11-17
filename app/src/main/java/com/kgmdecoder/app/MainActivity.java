@@ -170,6 +170,13 @@ public class MainActivity extends ComponentActivity {
 
                     passOutputPath(outputPath);
                     passInputToCpp(selectedFilePath + "\n" + function);
+                } else if ("EncodeWithRemux".equals(function)) {
+                    // 重封装：只换容器，不重新编码
+                    String outputPath = data.getStringExtra("OutputPath");
+                    Log.d(TAG, "重封装输出: " + outputPath);
+
+                    passOutputPath(outputPath);
+                    passInputToCpp(selectedFilePath + "\n" + function);
                 } else if ("EncodeWithOtherEncoders".equals(function)) {
                     // 编码功能需要额外参数：输出路径 + 视频/音频编码器名
                     String outputPath = data.getStringExtra("OutputPath");

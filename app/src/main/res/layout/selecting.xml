@@ -217,6 +217,23 @@
                 app:layout_constraintStart_toStartOf="parent"
                 app:layout_constraintTop_toTopOf="parent" />
 
+            <com.google.android.material.tabs.TabLayout
+                android:id="@+id/parameters_tab"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="16dp"
+                android:layout_marginEnd="16dp"
+                android:layout_marginTop="4dp"
+                android:visibility="gone"
+                app:tabMode="fixed"
+                app:tabGravity="fill"
+                app:tabIndicatorColor="@color/m3_primary"
+                app:tabSelectedTextColor="@color/m3_primary"
+                app:tabTextColor="@color/m3_on_surface_variant"
+                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintEnd_toEndOf="parent"
+                app:layout_constraintTop_toBottomOf="@id/tv_parameters_title" />
+
             <!-- 滚动内容区 -->
             <androidx.core.widget.NestedScrollView
                 android:id="@+id/scroll_content_area"
@@ -227,7 +244,7 @@
                 app:layout_constraintBottom_toTopOf="@id/btn_confirm_encode"
                 app:layout_constraintEnd_toEndOf="parent"
                 app:layout_constraintStart_toStartOf="parent"
-                app:layout_constraintTop_toBottomOf="@id/tv_parameters_title">
+                app:layout_constraintTop_toBottomOf="@id/parameters_tab">
 
                 <FrameLayout
                     android:id="@+id/content_placeholder"

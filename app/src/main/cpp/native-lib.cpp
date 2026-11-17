@@ -712,6 +712,39 @@ void cppMain(jobject thiz) {
                     continue;
                 }
 
+                if (functionName == "EncodeWithRemux") {
+                    cout << String("===== 开始重封装 =====", "===== Start remux =====") << endl;
+                    cout << String("输出路径: ", "Output path: ") << enc_par::g_outputPath << endl;
+                    cout.flush();
+
+                    if (enc_par::g_outputPath.empty()) {
+                        cout << String("输出路径为空, 取消重封装", "Remux output path is empty, canceled") << endl;
+                        cout.flush();
+                        continue;
+                    }
+
+                    int initRet = ffmpeg->openOutput(functionName);
+                    if (initRet != 0) {
+                        cout << String("重封装输出初始化失败, 错误码: ", "Remux output init failed, error code: ")
+                             << initRet << endl;
+                        cout.flush();
+                        continue;
+                    }
+
+                    int encRet = ffmpeg->encodeToFile();
+
+                    if (encRet == 0) {
+                        cout << String("重封装完成! ", "Remux completed! ") << endl;
+                    } else {
+                        cout << String("重封装失败, 错误码: ", "Remux failed, error code: ")
+                             << encRet << endl;
+                    }
+                    finalizeOutput(encRet);
+                    cout.flush();
+
+                    continue;
+                }
+
                 if (functionName == "EncodeWithCompress") {
                     cout << String("===== 开始压缩 =====", "===== Start compressing =====") << endl;
                     cout << String("输出路径: ", "Output path: ") << enc_par::g_outputPath << endl;

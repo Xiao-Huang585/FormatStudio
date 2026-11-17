@@ -47,11 +47,6 @@ public:
     FFmpeg(androidOutStream &os, androidInStream &is);
     ~FFmpeg();
 
-    /**
-     * @brief 使未被初始化的FFmpeg实例对象初始化
-     */
-    void init(androidOutStream &os, androidInStream &is);
-
     // 禁止拷贝
     FFmpeg(const FFmpeg&) = delete;
     FFmpeg& operator=(const FFmpeg&) = delete;
@@ -154,7 +149,12 @@ public:
              ? fmtCtx_.raw()->streams[audioStreamIndex_]->codecpar->codec_id
              : AV_CODEC_ID_NONE;
     }
-    inline av::AudioDecoderContext &activeAudioDecoder() { return useExtraAudio ? extraAdec_ : adec_; }
+    inline av::AudioDecoderContext &activeAudioDecoder() { return useExtraAudio_ ? extraAdec_ : adec_; }
+
+    /**
+     * @brief 是否已成功打开输入文件
+     */
+    inline bool opened() const { return opened_; }
 
     /**
      * @brief 额外写入一条元数据到输出文件
@@ -179,10 +179,12 @@ public:
 
 private:
 
-    bool inited = false;
-    bool useExtraAudio = false;
-    bool streamCopy = false;
-    int streamCopyIndex = -1;
+    bool opened_ = false;
+    bool useExtraAudio_ = false;
+    bool streamCopy_ = false;
+    bool remuxAll_ = false;
+    int streamCopyIndex_ = -1;
+    std::vector<std::pair<int, int>> streamCopyMap_;
 
     // 解码线程数(初始化输入式同步配置文件)
     uint8_t encodeThreads;
