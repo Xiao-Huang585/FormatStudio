@@ -23,6 +23,7 @@ import android.view.SurfaceView;
 import android.view.View;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
+import android.widget.Button;
 import android.widget.EditText;
 import android.widget.ImageButton;
 import android.widget.ImageView;
@@ -54,13 +55,14 @@ public class MainActivity extends ComponentActivity {
     private static final String TAG = "MainActivity";
     private static MainActivity sInstance;
     private TextView tvConsole;
-    private static EditText etInput;
-    private static TextInputLayout tilInput;
+    private EditText etInput;
+    private TextInputLayout tilInput;
     private ScrollView svConsole;
     private ImageView ivClose;
     private ImageButton btnSetting;
-    private static ImageView playArrow;
-    private TextView btnPick;
+    private ImageView playArrow;
+    private Button btnPick;
+    private Button btnCancel;
     private LinearProgressIndicator progress;
     private TextView tvProgress;
     private LinearLayout progressBar;
@@ -96,6 +98,7 @@ public class MainActivity extends ComponentActivity {
     public native void nativeSetSurface(Surface surface);
     public native void nativeShowVideoView(boolean show);
     public native void releaseFFmpeg();
+    public native void passCancelSignal();
 
     // 普通变量
     private static long clickTimestamp = 0; // 点击时间戳, 0表示无效
@@ -301,6 +304,7 @@ public class MainActivity extends ComponentActivity {
         ivClose = findViewById(R.id.iv_close);
         btnSetting = findViewById(R.id.btn_setting);
         btnPick = findViewById(R.id.btn_pick);
+        btnCancel = findViewById(R.id.btn_cancel);
         surfaceView = findViewById(R.id.surface_view);
         playArrow = findViewById(R.id.playArrow);
         inputBar = findViewById(R.id.input_bar);
@@ -316,6 +320,9 @@ public class MainActivity extends ComponentActivity {
         etInput.setOnKeyListener(new InputKeyListener());
         // 选择文件按钮
         btnPick.setOnClickListener(new PickFileButtonClickListener());
+        btnCancel.setOnClickListener(v -> {
+            passCancelSignal();
+        });
 
         // SurfaceView 单击暂停/恢复 + 双击切换横竖屏
         GestureDetector gestureDetector = new GestureDetector(this, new GestureDetector.SimpleOnGestureListener() {
@@ -451,11 +458,11 @@ public class MainActivity extends ComponentActivity {
     public static void callJavaControlPlayArrowVisibility(boolean visibility) {
         if (sInstance != null) {
             sInstance.runOnUiThread(() -> {
-                if (playArrow != null) {
-                    playArrow.setVisibility(visibility ? View.VISIBLE : View.GONE);
+                if (sInstance.playArrow != null) {
+                    sInstance.playArrow.setVisibility(visibility ? View.VISIBLE : View.GONE);
                     if (visibility) {
-                        playArrow.bringToFront();
-                        playArrow.requestLayout();
+                        sInstance.playArrow.bringToFront();
+                        sInstance.playArrow.requestLayout();
                     }
                 }
             });
@@ -474,7 +481,7 @@ public class MainActivity extends ComponentActivity {
 
     public static void callJavaSetETHintText(String text) {
         sInstance.runOnUiThread(() -> {
-            tilInput.setHint(text);
+            sInstance.tilInput.setHint(text);
         });
     }
 

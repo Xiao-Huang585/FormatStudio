@@ -643,18 +643,18 @@ void cppMain(jobject thiz) {
                 bool needMoveBack = false;
                 std::string originalOutputPath;
 
-                if (!enc_par::g_outputPath.empty() && fullPath == enc_par::g_outputPath) {
+                if (!enc_par::outputPath.empty() && fullPath == enc_par::outputPath) {
                     needMoveBack = true;
-                    originalOutputPath = enc_par::g_outputPath;
+                    originalOutputPath = enc_par::outputPath;
                     // 提取文件名
-                    size_t slashPos = enc_par::g_outputPath.find_last_of('/');
+                    size_t slashPos = enc_par::outputPath.find_last_of('/');
                     std::string fileName = (slashPos == std::string::npos)
-                            ? enc_par::g_outputPath
-                            : enc_par::g_outputPath.substr(slashPos + 1);
+                            ? enc_par::outputPath
+                            : enc_par::outputPath.substr(slashPos + 1);
                     // 临时路径：cacheDir/.tmp_<时间戳>_<文件名>
                     auto now = std::chrono::system_clock::now().time_since_epoch().count();
-                    enc_par::g_outputPath = g_cacheDir + "/.tmp_" + std::to_string(now) + "_" + fileName;
-                    LOGD("输入输出路径相同，临时输出到: %s", enc_par::g_outputPath.c_str());
+                    enc_par::outputPath = g_cacheDir + "/.tmp_" + std::to_string(now) + "_" + fileName;
+                    LOGD("输入输出路径相同，临时输出到: %s", enc_par::outputPath.c_str());
                     cout.flush();
                 }
 
@@ -662,28 +662,28 @@ void cppMain(jobject thiz) {
                 auto finalizeOutput = [&](int encRet) {
                     if (needMoveBack) {
                         if (encRet == 0) {
-                            if (rename(enc_par::g_outputPath.c_str(), originalOutputPath.c_str()) == 0) {
+                            if (rename(enc_par::outputPath.c_str(), originalOutputPath.c_str()) == 0) {
                                 LOGD("已将临时文件移回: %s", originalOutputPath.c_str());
                             } else {
                                 cout << String("警告: 无法将临时文件移回原路径，临时文件保留在缓存目录",
                                                "Warning: failed to move temp file back, kept in cache") << endl;
                             }
                         } else {
-                            remove(enc_par::g_outputPath.c_str());
-                            LOGD("编码失败，已删除临时文件: %s", enc_par::g_outputPath.c_str());
+                            remove(enc_par::outputPath.c_str());
+                            LOGD("编码失败，已删除临时文件: %s", enc_par::outputPath.c_str());
                         }
                     }
                 };
 
                 if (functionName == "EncodeWithOtherEncoders") {
                     cout << String("===== 开始编码 =====", "===== Start encoding =====") << endl;
-                    cout << String("输出路径: ", "Output path: ") << enc_par::g_outputPath << endl;
+                    cout << String("输出路径: ", "Output path: ") << enc_par::outputPath << endl;
                     cout << String("视频编码器: ", "Video encoder: ")
-                         << (enc_par::g_encoderVideoCodec.empty()
-                             ? String("无", "(none)") : String(enc_par::g_encoderVideoCodec.c_str(), enc_par::g_encoderVideoCodec.c_str())) << endl;
+                         << (enc_par::encoderVideoCodec.empty()
+                             ? String("无", "(none)") : String(enc_par::encoderVideoCodec.c_str(), enc_par::encoderVideoCodec.c_str())) << endl;
                     cout << String("音频编码器: ", "Audio encoder: ")
-                         << (enc_par::g_encoderAudioCodec.empty()
-                             ? String("无", "(none)") : String(enc_par::g_encoderAudioCodec.c_str(), enc_par::g_encoderAudioCodec.c_str())) << endl;
+                         << (enc_par::encoderAudioCodec.empty()
+                             ? String("无", "(none)") : String(enc_par::encoderAudioCodec.c_str(), enc_par::encoderAudioCodec.c_str())) << endl;
                     cout.flush();
 
                     // 第二步：初始化输出（编码器名/输出路径等参数全部由 enc_par 提供）
@@ -714,10 +714,10 @@ void cppMain(jobject thiz) {
 
                 if (functionName == "EncodeWithRemux") {
                     cout << String("===== 开始重封装 =====", "===== Start remux =====") << endl;
-                    cout << String("输出路径: ", "Output path: ") << enc_par::g_outputPath << endl;
+                    cout << String("输出路径: ", "Output path: ") << enc_par::outputPath << endl;
                     cout.flush();
 
-                    if (enc_par::g_outputPath.empty()) {
+                    if (enc_par::outputPath.empty()) {
                         cout << String("输出路径为空, 取消重封装", "Remux output path is empty, canceled") << endl;
                         cout.flush();
                         continue;
@@ -747,18 +747,18 @@ void cppMain(jobject thiz) {
 
                 if (functionName == "EncodeWithCompress") {
                     cout << String("===== 开始压缩 =====", "===== Start compressing =====") << endl;
-                    cout << String("输出路径: ", "Output path: ") << enc_par::g_outputPath << endl;
-                    cout << String("压缩等级: ", "Compress level: ") << enc_par::g_compressLevel
+                    cout << String("输出路径: ", "Output path: ") << enc_par::outputPath << endl;
+                    cout << String("压缩等级: ", "Compress level: ") << enc_par::compressLevel
                          << " (1=最小体积, 10=较大体积)" << endl;
                     cout.flush();
 
-                    if (enc_par::g_outputPath.empty()) {
+                    if (enc_par::outputPath.empty()) {
                         cout << String("压缩输出路径为空，取消压缩", "Compress output path is empty, canceled") << endl;
                         cout.flush();
                         continue;
                     }
 
-                    // 第一步：初始化输出（压缩等级由 enc_par::g_compressLevel 提供）
+                    // 第一步：初始化输出（压缩等级由 enc_par::compressLevel 提供）
                     int initRet = ffmpeg->openOutput(functionName);
                     if (initRet != 0) {
                         cout << String("压缩输出初始化失败，错误码: ", "Compress output init failed, error code: ")
@@ -785,13 +785,13 @@ void cppMain(jobject thiz) {
 
                 if (functionName == "EncodeWithTrim") {
                     cout << String("===== 开始截取 =====", "===== Start trim =====") << endl;
-                    cout << String("输出路径: ", "Output path: ") << enc_par::g_outputPath << endl;
+                    cout << String("输出路径: ", "Output path: ") << enc_par::outputPath << endl;
                     cout << String("截取时间: ", "Time: ") <<
-                    static_cast<double>(enc_par::g_startTimeUs / AV_TIME_BASE) << "s~" <<
-                    static_cast<double>(enc_par::g_endTimeUs / AV_TIME_BASE) << "s" << endl;
+                         static_cast<double>(enc_par::startTimeUs / AV_TIME_BASE) << "s~" <<
+                         static_cast<double>(enc_par::endTimeUs / AV_TIME_BASE) << "s" << endl;
                     cout.flush();
 
-                    if (enc_par::g_outputPath.empty()) {
+                    if (enc_par::outputPath.empty()) {
                         cout << String("输出路径为空, 取消截取", "Trim output path is empty, canceled") << endl;
                         cout.flush();
                         continue;
@@ -800,8 +800,8 @@ void cppMain(jobject thiz) {
                     // getDuration() 返回 optional，先取值再比较；边界与 passTrimConfig 统一用 >=
                     auto durOpt = ffmpeg->getDuration();
                     int64_t durationUs = durOpt.has_value() ? (int64_t)*durOpt : (int64_t)0x7FFFFFFFFFFFFFFFLL;
-                    if (enc_par::g_startTimeUs < 0 || enc_par::g_startTimeUs >= durationUs ||
-                    enc_par::g_endTimeUs < enc_par::g_startTimeUs) {
+                    if (enc_par::startTimeUs < 0 || enc_par::startTimeUs >= durationUs ||
+                        enc_par::endTimeUs < enc_par::startTimeUs) {
                         cout << String("非法的截取时间, 取消截取", "Illegal trim time, canceled") << endl;
                         continue;
                     }
@@ -815,8 +815,8 @@ void cppMain(jobject thiz) {
                     }
 
                     FFmpeg::EncodeOptions opts;
-                    opts.startTimeUs = (uint64_t)enc_par::g_startTimeUs;
-                    opts.endTimeUs = (uint64_t)enc_par::g_endTimeUs;
+                    opts.startTimeUs = (uint64_t)enc_par::startTimeUs;
+                    opts.endTimeUs = (uint64_t)enc_par::endTimeUs;
                     int encRet = ffmpeg->encodeToFile(opts);
                     if (encRet == 0) {
                         cout << String("截取完成！", "Trim finished!") << endl;
@@ -833,12 +833,12 @@ void cppMain(jobject thiz) {
 
                 if (functionName == "EncodeWithBrightness") {
                     cout << String("===== 开始亮度编码 =====", "===== Start brightness encoding =====") << endl;
-                    cout << String("输出路径: ", "Output path: ") << enc_par::g_outputPath << endl;
-                    cout << String("亮度参数: ", "Brightness: ") << (int)enc_par::g_brightness << endl;
-                    cout << String("Gamma参数: ", "Gamma: ") << enc_par::g_gamma << endl;
+                    cout << String("输出路径: ", "Output path: ") << enc_par::outputPath << endl;
+                    cout << String("亮度参数: ", "Brightness: ") << (int)enc_par::brightness << endl;
+                    cout << String("Gamma参数: ", "Gamma: ") << enc_par::gamma << endl;
                     cout.flush();
 
-                    if (enc_par::g_outputPath.empty()) {
+                    if (enc_par::outputPath.empty()) {
                         cout << String("输出路径为空, 取消编码", "Output path is empty, canceled") << endl;
                         cout.flush();
                         continue;
@@ -860,8 +860,8 @@ void cppMain(jobject thiz) {
                     }
 
                     FFmpeg::EncodeOptions opts;
-                    opts.brightness = enc_par::g_brightness;
-                    opts.gamma = enc_par::g_gamma;
+                    opts.brightness = enc_par::brightness;
+                    opts.gamma = enc_par::gamma;
                     int encRet = ffmpeg->encodeToFile(opts);
                     if (encRet == 0) {
                         cout << String("亮度编码完成！", "Brightness encoding finished!") << endl;
@@ -878,29 +878,29 @@ void cppMain(jobject thiz) {
 
                 if (functionName == "EncodeWithMetadata") {
                     cout << String("===== 开始元数据编码 =====", "===== Start metadata encoding =====") << endl;
-                    cout << String("输出路径: ", "Output path: ") << enc_par::g_outputPath << endl;
-                    cout << String("标题: ", "Title: ") << enc_par::g_title << endl;
-                    cout << String("专辑: ", "Album: ") << enc_par::g_album << endl;
-                    cout << String("艺术家: ", "Artist: ") << enc_par::g_artist << endl;
-                    cout << String("专辑艺术家: ", "Album artist: ") << enc_par::g_albumArtist << endl;
-                    cout << String("流派: ", "Genre: ") << enc_par::g_genre << endl;
-                    cout << String("日期: ", "Date: ") << enc_par::g_date << endl;
-                    cout << String("语言: ", "Language: ") << enc_par::g_language << endl;
+                    cout << String("输出路径: ", "Output path: ") << enc_par::outputPath << endl;
+                    cout << String("标题: ", "Title: ") << enc_par::title << endl;
+                    cout << String("专辑: ", "Album: ") << enc_par::album << endl;
+                    cout << String("艺术家: ", "Artist: ") << enc_par::artist << endl;
+                    cout << String("专辑艺术家: ", "Album artist: ") << enc_par::albumArtist << endl;
+                    cout << String("流派: ", "Genre: ") << enc_par::genre << endl;
+                    cout << String("日期: ", "Date: ") << enc_par::date << endl;
+                    cout << String("语言: ", "Language: ") << enc_par::language << endl;
                     cout.flush();
 
-                    if (enc_par::g_outputPath.empty()) {
+                    if (enc_par::outputPath.empty()) {
                         cout << String("输出路径为空, 取消编码", "Output path is empty, canceled") << endl;
                         cout.flush();
                         continue;
                     }
 
-                    ffmpeg->addMetadata("title", enc_par::g_title);
-                    ffmpeg->addMetadata("artist", enc_par::g_artist);
-                    ffmpeg->addMetadata("album", enc_par::g_album);
-                    ffmpeg->addMetadata("date", enc_par::g_date);
-                    ffmpeg->addMetadata("language", enc_par::g_language);
-                    ffmpeg->addMetadata("album_artist", enc_par::g_albumArtist);
-                    ffmpeg->addMetadata("genre", enc_par::g_genre);
+                    ffmpeg->addMetadata("title", enc_par::title);
+                    ffmpeg->addMetadata("artist", enc_par::artist);
+                    ffmpeg->addMetadata("album", enc_par::album);
+                    ffmpeg->addMetadata("date", enc_par::date);
+                    ffmpeg->addMetadata("language", enc_par::language);
+                    ffmpeg->addMetadata("album_artist", enc_par::albumArtist);
+                    ffmpeg->addMetadata("genre", enc_par::genre);
 
                     int initRet = ffmpeg->openOutput(functionName);
                     if (initRet != 0) {
@@ -926,11 +926,11 @@ void cppMain(jobject thiz) {
 
                 if (functionName == "EncodeWithExtraAudio" && (ffmpeg->hasVideo())) {
                     cout << String("===== 开始外部音频编码 =====", "===== Start extra audio encoding =====") << endl;
-                    cout << String("输出路径: ", "Output path: ") << enc_par::g_outputPath << endl;
-                    cout << String("外部音频路径: ", "Extra audio file path: ") << enc_par::g_audioPath << endl;
+                    cout << String("输出路径: ", "Output path: ") << enc_par::outputPath << endl;
+                    cout << String("外部音频路径: ", "Extra audio file path: ") << enc_par::audioPath << endl;
                     cout.flush();
 
-                    if (enc_par::g_outputPath.empty()) {
+                    if (enc_par::outputPath.empty()) {
                         cout << String("输出路径为空, 取消编码", "Output path is empty, canceled") << endl;
                         cout.flush();
                         continue;
@@ -963,10 +963,10 @@ void cppMain(jobject thiz) {
 
                 if (functionName == "EncodeWithExtractAudio") {
                     cout << String("===== 开始提取音频 =====", "===== Start extracting audio =====") << endl;
-                    cout << String("输出路径: ", "Output path: ") << enc_par::g_outputPath << endl;
+                    cout << String("输出路径: ", "Output path: ") << enc_par::outputPath << endl;
                     cout.flush();
 
-                    if (enc_par::g_outputPath.empty()) {
+                    if (enc_par::outputPath.empty()) {
                         cout << String("输出路径为空, 取消提取", "Output path is empty, canceled") << endl;
                         cout.flush();
                         continue;

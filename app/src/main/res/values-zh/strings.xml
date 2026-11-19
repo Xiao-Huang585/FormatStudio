@@ -16,6 +16,9 @@
     <string name="MainActivity_pickBtnHint">选择</string>
 
     <string name="MainActivity_failed">失败</string>
+    <string name="MainActivity_cancel">取消</string>
+    <string name="MainActivity_cancelling">正在取消…</string>
+    <string name="MainActivity_cancelled">已取消</string>
     <string name="Help_title">帮助</string>
 
     <string name="Help_experimental_functions">"实验性功能(暂未使用): "</string>

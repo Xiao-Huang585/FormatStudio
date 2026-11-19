@@ -242,7 +242,7 @@ void FFmpeg::addMetadata(const char* key, const char* value) {
 // 不执行编码，由调用方随后调用 encodeToFile() 写出。
 // ============================
 int FFmpeg::openOutput(const std::string& functionName) {
-    const std::string &outputPath = enc_par::g_outputPath;
+    const std::string &outputPath = enc_par::outputPath;
     if (outputPath.empty()) {
         cout << String("输出路径为空, 取消编码", "Output path is empty, encoding cancelled") << endl;
         cout.flush();
@@ -280,24 +280,24 @@ int FFmpeg::openOutput(const std::string& functionName) {
 
     if (functionName == "EncodeWithOtherEncoders") {
         // 编码器由名称指定：name → codec_id
-        if (!enc_par::g_encoderVideoCodec.empty()) {
+        if (!enc_par::encoderVideoCodec.empty()) {
             const AVCodec *vCodec =
-                    avcodec_find_encoder_by_name(enc_par::g_encoderVideoCodec.c_str());
+                    avcodec_find_encoder_by_name(enc_par::encoderVideoCodec.c_str());
             if (!vCodec) {
                 cout << String("找不到视频编码器: ", "Video encoder not found: ")
-                     << enc_par::g_encoderVideoCodec << endl;
+                     << enc_par::encoderVideoCodec << endl;
                 cout.flush();
                 callJavaSetProgress(EncodeState::Failed);
                 return -EINVAL;
             }
             videoID = vCodec->id;
         }
-        if (!enc_par::g_encoderAudioCodec.empty()) {
+        if (!enc_par::encoderAudioCodec.empty()) {
             const AVCodec *aCodec =
-                    avcodec_find_encoder_by_name(enc_par::g_encoderAudioCodec.c_str());
+                    avcodec_find_encoder_by_name(enc_par::encoderAudioCodec.c_str());
             if (!aCodec) {
                 cout << String("找不到音频编码器: ", "Audio encoder not found: ")
-                     << enc_par::g_encoderAudioCodec << endl;
+                     << enc_par::encoderAudioCodec << endl;
                 cout.flush();
                 callJavaSetProgress(EncodeState::Failed);
                 return -EINVAL;
@@ -312,7 +312,7 @@ int FFmpeg::openOutput(const std::string& functionName) {
         copySourceMetadata = true;
     } else if (functionName == "EncodeWithCompress") {
         // 压缩等级控制 码率/帧率/分辨率/采样率：level=1 最小体积, level=10 原画质
-        int presetLevel = enc_par::g_compressLevel;
+        int presetLevel = enc_par::compressLevel;
         if (presetLevel < 1 || presetLevel > 10)
             throw std::invalid_argument("presetLevel must be 1~10!");
 
@@ -409,7 +409,7 @@ int FFmpeg::openOutput(const std::string& functionName) {
             return -EINVAL;
         }
 
-        if (!enc_par::g_audioPath || enc_par::g_audioPath[0] == '\0') {
+        if (!enc_par::audioPath || enc_par::audioPath[0] == '\0') {
             cout << String("音频路径为空...", "Audio path is empty...") << endl;
             LOGD("音频路径为空...");
             callJavaSetProgress(EncodeState::Failed);
@@ -417,7 +417,7 @@ int FFmpeg::openOutput(const std::string& functionName) {
         }
 
         std::error_code ec;
-        extraFmtCtx_.openInput(enc_par::g_audioPath, ec);
+        extraFmtCtx_.openInput(enc_par::audioPath, ec);
         if (ec) {
             cout << String("无法打开音频文件...", "Unable to open audio file...") << endl;
             LOGD("无法打开音频文件...");
@@ -1873,7 +1873,7 @@ int FFmpeg::encodeToFile(const EncodeOptions& opts) {
         if (!isVideo && !isAudio) continue;
         ++processedPkts;
 
-        // 进度回调节流：距上次 >=100ms 且百分比前进；无时长时 500ms 报一次已处理包数
+        // 进度回调节流：距上次 >=100ms 且百分比前进；无时长时 500ms 报一次已处理包数并检查是否取消编码
         const auto now = std::chrono::steady_clock::now();
         const int64_t sinceLastMs =
                 std::chrono::duration_cast<std::chrono::milliseconds>(now - lastProgressTime).count();
@@ -1889,12 +1889,14 @@ int FFmpeg::encodeToFile(const EncodeOptions& opts) {
                     lastPercent = percent;
                     lastProgressTime = now;
                 }
+                if (g_encodeCanceled) break;
             }
         } else if (sinceLastMs >= 500) {
             cout << String("进度: 已处理 ", "Progress: processed ") << processedPkts
                  << String(" 包", " packets") << endl;
             callJavaSetProgress(EncodeState::Encoding);
             lastProgressTime = now;
+            if (g_encodeCanceled) break;
         }
         if (isVideo && venc_.isOpened()) {
             std::error_code decEc;

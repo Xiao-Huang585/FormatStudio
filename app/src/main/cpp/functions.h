@@ -112,29 +112,30 @@ extern std::mutex g_inputMutex;
 extern std::condition_variable g_inputCv;
 extern std::string g_inputData;
 extern std::atomic<bool> g_inputReady;
+extern std::atomic<bool> g_encodeCanceled;
 extern std::string g_pendingFunction; // Selecting Activity 返回的功能名
 // 空串表示不编码对应流
 namespace enc_par {
-extern std::string g_outputPath;
+extern std::string outputPath;
 // 编码器参数(由 MainActivity 通过 passEncoderConfig传入)
-extern std::string g_encoderVideoCodec;   // 视频编码器名，如 "libx264"
-extern std::string g_encoderAudioCodec;   // 音频编码器名，如 "pcm_s16le"
+extern std::string encoderVideoCodec;   // 视频编码器名，如 "libx264"
+extern std::string encoderAudioCodec;   // 音频编码器名，如 "pcm_s16le"
 
 // 压缩参数(由 MainActivity 通过 passCompressConfig 传入)
-extern int g_compressLevel;               // 压缩等级 1~10（1体积最小,10体积较大）
+extern int compressLevel;               // 压缩等级 1~10（1体积最小,10体积较大）
 
 // 截断参数(由 MainActivity 通过 passTrimConfig传入)
-extern int64_t g_startTimeUs, g_endTimeUs;
+extern int64_t startTimeUs, endTimeUs;
 
 // 亮度参数(由 MainActivity 通过 passBrightnessConfig传入)
-extern int8_t g_brightness;
-extern float g_gamma;                   // Gamma值, 越暗的地方越亮
+extern int8_t brightness;
+extern float gamma;                   // Gamma值, 越暗的地方越亮
 
 // 元数据
-extern char *g_title, *g_album, *g_artist, *g_albumArtist, *g_genre, *g_date, *g_language;
+extern char *title, *album, *artist, *albumArtist, *genre, *date, *language;
 
 // 音频文件
-extern char *g_audioPath;
+extern char *audioPath;
 } // namespace enc_par
 
 // ====== 应用路径（由 MainActivity 通过 passAppPaths 传入，替代硬编码） ======
@@ -264,6 +265,8 @@ Java_com_kgmdecoder_app_MainActivity_passExtraAudioConfig(JNIEnv *env, jobject t
 extern "C" JNIEXPORT void JNICALL
 Java_com_kgmdecoder_app_MainActivity_passOutputPath(JNIEnv *env, jobject thiz,
                                                     jstring jOutputPath);
+extern "C" JNIEXPORT void JNICALL
+Java_com_kgmdecoder_app_MainActivity_passCancelSignal(JNIEnv *env, jobject thiz);
 extern "C" JNIEXPORT void JNICALL
 Java_com_kgmdecoder_app_MainActivity_passAppPaths(JNIEnv *env, jobject thiz, jstring jExternalStorageDir, jstring jDownloadDir, jstring jFilesDir);
 extern "C" JNIEXPORT jboolean JNICALL

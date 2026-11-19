@@ -28,24 +28,25 @@ std::mutex g_inputMutex;
 std::condition_variable g_inputCv;
 std::string g_inputData;
 std::atomic<bool> g_inputReady = false;
+std::atomic<bool> g_encodeCanceled = false;
 std::string g_pendingFunction;
 namespace enc_par {
-std::string g_outputPath;
-std::string g_encoderVideoCodec;   // 空串 = 不编码视频
-std::string g_encoderAudioCodec;   // 空串 = 不编码音频
-int g_compressLevel = 5;           // 压缩等级 1~10，默认5
-int64_t g_startTimeUs = -1;        // -1 = 无
-int64_t g_endTimeUs = -1;          // -1 = 无
-int8_t g_brightness = 0;           // 亮度偏移 -128~127, 0=不变
-float g_gamma = 1.0f;              // Gamma 0.5~3.0, 1.0=不变
-char* g_title = nullptr;           // 标题元数据
-char* g_album = nullptr;           // 专辑元数据
-char* g_artist = nullptr;          // 艺术家元数据
-char* g_albumArtist = nullptr;     // 专辑艺术家数据
-char* g_genre = nullptr;           // 流派数据
-char* g_date = nullptr;            // 日期元数据
-char* g_language = nullptr;        // 语言元数据
-char* g_audioPath = nullptr;       // 音频路径
+std::string outputPath;
+std::string encoderVideoCodec;   // 空串 = 不编码视频
+std::string encoderAudioCodec;   // 空串 = 不编码音频
+int compressLevel = 5;           // 压缩等级 1~10，默认5
+int64_t startTimeUs = -1;        // -1 = 无
+int64_t endTimeUs = -1;          // -1 = 无
+int8_t brightness = 0;           // 亮度偏移 -128~127, 0=不变
+float gamma = 1.0f;              // Gamma 0.5~3.0, 1.0=不变
+char* title = nullptr;           // 标题元数据
+char* album = nullptr;           // 专辑元数据
+char* artist = nullptr;          // 艺术家元数据
+char* albumArtist = nullptr;     // 专辑艺术家数据
+char* genre = nullptr;           // 流派数据
+char* date = nullptr;            // 日期元数据
+char* language = nullptr;        // 语言元数据
+char* audioPath = nullptr;       // 音频路径
 } // namespace enc_par
 
 // ====== 应用路径（由 MainActivity 通过 passAppPaths 传入，替代硬编码） ======
@@ -562,16 +563,16 @@ Java_com_kgmdecoder_app_MainActivity_passEncoderConfig(JNIEnv *env, jobject thiz
     const char *outputPath = env->GetStringUTFChars(jOutputPath, nullptr);
     const char *videoCodec = jVideoCodec ? env->GetStringUTFChars(jVideoCodec, nullptr) : nullptr;
     const char *audioCodec = jAudioCodec ? env->GetStringUTFChars(jAudioCodec, nullptr) : nullptr;
-    enc_par::g_outputPath = outputPath ? outputPath : "";
-    enc_par::g_encoderVideoCodec = videoCodec ? videoCodec : "";
-    enc_par::g_encoderAudioCodec = audioCodec ? audioCodec : "";
+    enc_par::outputPath = outputPath ? outputPath : "";
+    enc_par::encoderVideoCodec = videoCodec ? videoCodec : "";
+    enc_par::encoderAudioCodec = audioCodec ? audioCodec : "";
     env->ReleaseStringUTFChars(jOutputPath, outputPath);
     if (videoCodec) env->ReleaseStringUTFChars(jVideoCodec, videoCodec);
     if (audioCodec) env->ReleaseStringUTFChars(jAudioCodec, audioCodec);
     LOGD("编码参数: output=%s vCodec=%s aCodec=%s",
-         enc_par::g_outputPath.c_str(),
-         enc_par::g_encoderVideoCodec.c_str(),
-         enc_par::g_encoderAudioCodec.c_str());
+         enc_par::outputPath.c_str(),
+         enc_par::encoderVideoCodec.c_str(),
+         enc_par::encoderAudioCodec.c_str());
 }
 
 // ============================
@@ -581,14 +582,14 @@ extern "C" JNIEXPORT void JNICALL
 Java_com_kgmdecoder_app_MainActivity_passCompressConfig(JNIEnv *env, jobject thiz, jstring jOutputPath, jint jPreset) {
     std::lock_guard<std::mutex> lock(g_inputMutex);
     const char *outputPath = env->GetStringUTFChars(jOutputPath, nullptr);
-    enc_par::g_outputPath = outputPath ? outputPath : "";
-    enc_par::g_compressLevel = (int)jPreset;
-    if (enc_par::g_compressLevel < 1) enc_par::g_compressLevel = 1;
-    if (enc_par::g_compressLevel > 10) enc_par::g_compressLevel = 10;
+    enc_par::outputPath = outputPath ? outputPath : "";
+    enc_par::compressLevel = (int)jPreset;
+    if (enc_par::compressLevel < 1) enc_par::compressLevel = 1;
+    if (enc_par::compressLevel > 10) enc_par::compressLevel = 10;
     env->ReleaseStringUTFChars(jOutputPath, outputPath);
     LOGD("压缩参数: output=%s preset=%d",
-         enc_par::g_outputPath.c_str(),
-         enc_par::g_compressLevel);
+         enc_par::outputPath.c_str(),
+         enc_par::compressLevel);
 }
 
 // ============================
@@ -598,23 +599,23 @@ extern "C" JNIEXPORT void JNICALL
 Java_com_kgmdecoder_app_MainActivity_passTrimConfig(JNIEnv *env, jobject thiz, jstring jOutputPath, jlong startTimeUs, jlong endTimeUs) {
     std::lock_guard<std::mutex> lock(g_inputMutex);
     const char *outputPath = env->GetStringUTFChars(jOutputPath, nullptr);
-    enc_par::g_outputPath = outputPath ? outputPath : "";
-    enc_par::g_startTimeUs = (int64_t)startTimeUs;
-    enc_par::g_endTimeUs = (int64_t)endTimeUs;
+    enc_par::outputPath = outputPath ? outputPath : "";
+    enc_par::startTimeUs = (int64_t)startTimeUs;
+    enc_par::endTimeUs = (int64_t)endTimeUs;
     // * 兜底
     // getDuration() 返回 optional<uint64_t>，先取值再比较，避免 nullopt 直接比较的未定义行为
     auto durOpt = ffmpeg->getDuration();
     // duration 未知时用 int64_t 最大值作为哨兵（合法 duration 不可能达到）
     int64_t durationUs = durOpt.has_value() ? (int64_t)*durOpt : (int64_t)0x7FFFFFFFFFFFFFFFLL;
-    if (enc_par::g_startTimeUs < 0 || enc_par::g_startTimeUs >= durationUs)
-        enc_par::g_startTimeUs = 0;
-    if (enc_par::g_endTimeUs < enc_par::g_startTimeUs)
-        // 必须用修正后的 g_startTimeUs，不能用原始参数 startTimeUs（可能已被修正为 0）
-        enc_par::g_endTimeUs = enc_par::g_startTimeUs + AV_TIME_BASE * 10; // +10s
+    if (enc_par::startTimeUs < 0 || enc_par::startTimeUs >= durationUs)
+        enc_par::startTimeUs = 0;
+    if (enc_par::endTimeUs < enc_par::startTimeUs)
+        // 必须用修正后的 startTimeUs，不能用原始参数 startTimeUs（可能已被修正为 0）
+        enc_par::endTimeUs = enc_par::startTimeUs + AV_TIME_BASE * 10; // +10s
     env->ReleaseStringUTFChars(jOutputPath, outputPath);
     LOGD("截断参数: output=%s startTimeSec=%lf endTimeSec=%lf",
-         enc_par::g_outputPath.c_str(), static_cast<double>(enc_par::g_startTimeUs / AV_TIME_BASE),
-         static_cast<double>(enc_par::g_endTimeUs / AV_TIME_BASE));
+         enc_par::outputPath.c_str(), static_cast<double>(enc_par::startTimeUs / AV_TIME_BASE),
+         static_cast<double>(enc_par::endTimeUs / AV_TIME_BASE));
 }
 
 // ============================
@@ -624,18 +625,18 @@ extern "C" JNIEXPORT void JNICALL
 Java_com_kgmdecoder_app_MainActivity_passBrightnessConfig(JNIEnv *env, jobject thiz, jstring jOutputPath, jshort brightness, jfloat gamma) {
     std::lock_guard<std::mutex> lock(g_inputMutex);
     const char* outputPath = env->GetStringUTFChars(jOutputPath, nullptr);
-    enc_par::g_outputPath = outputPath;
+    enc_par::outputPath = outputPath;
     // brightness: jshort(16位) → int8_t(8位)，先 clamp 防止静默截断变号
     int b = (int)brightness;
     if (b < -128) b = -128;
     if (b > 127) b = 127;
-    enc_par::g_brightness = (int8_t)b;
+    enc_par::brightness = (int8_t)b;
     // gamma: 先校验范围再赋值，非法值回退 1.0(不变)
     if (gamma < 0.5f || gamma > 3.0f) gamma = 1.0f;
-    enc_par::g_gamma = gamma;
+    enc_par::gamma = gamma;
     env->ReleaseStringUTFChars(jOutputPath, outputPath);
-    LOGD("亮度参数: output=%s brightness=%hhd gamma=%f", enc_par::g_outputPath.c_str(),
-         enc_par::g_brightness, enc_par::g_gamma);
+    LOGD("亮度参数: output=%s brightness=%hhd gamma=%f", enc_par::outputPath.c_str(),
+         enc_par::brightness, enc_par::gamma);
 }
 
 extern "C" JNIEXPORT void JNICALL
@@ -648,7 +649,7 @@ Java_com_kgmdecoder_app_MainActivity_passMetadataConfig(JNIEnv *env, jobject thi
 
     // outputPath 是 std::string，直接赋值会复制
     const char* ptr = env->GetStringUTFChars(jOutputPath, nullptr);
-    enc_par::g_outputPath = ptr ? ptr : "";
+    enc_par::outputPath = ptr ? ptr : "";
     env->ReleaseStringUTFChars(jOutputPath, ptr);
 
     // 其余是 char*，必须 strdup 复制，否则 Release 后变悬空指针
@@ -658,23 +659,23 @@ Java_com_kgmdecoder_app_MainActivity_passMetadataConfig(JNIEnv *env, jobject thi
         dst = p ? strdup(p) : nullptr;
         env->ReleaseStringUTFChars(js, p);
     };
-    dupStr(jTitle, enc_par::g_title);
-    dupStr(jAlbum, enc_par::g_album);
-    dupStr(jArtist, enc_par::g_artist);
-    dupStr(jAlbumArtist, enc_par::g_albumArtist);
-    dupStr(jGenre, enc_par::g_genre);
-    dupStr(jDate, enc_par::g_date);
-    dupStr(jLanguage, enc_par::g_language);
+    dupStr(jTitle, enc_par::title);
+    dupStr(jAlbum, enc_par::album);
+    dupStr(jArtist, enc_par::artist);
+    dupStr(jAlbumArtist, enc_par::albumArtist);
+    dupStr(jGenre, enc_par::genre);
+    dupStr(jDate, enc_par::date);
+    dupStr(jLanguage, enc_par::language);
 
     LOGD("元数据: output=%s title=%s artist=%s album=%s albumArtist=%s genre=%s date=%s language=%s",
-         enc_par::g_outputPath.c_str(),
-         enc_par::g_title ? enc_par::g_title : "(null)",
-         enc_par::g_artist ? enc_par::g_artist : "(null)",
-         enc_par::g_album ? enc_par::g_album : "(null)",
-         enc_par::g_albumArtist ? enc_par::g_albumArtist : "(null)",
-         enc_par::g_genre ? enc_par::g_genre : "(null)",
-         enc_par::g_date ? enc_par::g_date : "(null)",
-         enc_par::g_language ? enc_par::g_language : "(null)");
+         enc_par::outputPath.c_str(),
+         enc_par::title ? enc_par::title : "(null)",
+         enc_par::artist ? enc_par::artist : "(null)",
+         enc_par::album ? enc_par::album : "(null)",
+         enc_par::albumArtist ? enc_par::albumArtist : "(null)",
+         enc_par::genre ? enc_par::genre : "(null)",
+         enc_par::date ? enc_par::date : "(null)",
+         enc_par::language ? enc_par::language : "(null)");
 }
 
 extern "C" JNIEXPORT void JNICALL
@@ -682,13 +683,13 @@ Java_com_kgmdecoder_app_MainActivity_passExtraAudioConfig(JNIEnv *env, jobject t
                                                           jstring jOutputPath, jstring jAudioPath) {
     std::lock_guard<std::mutex> lock(g_inputMutex);
     const char* outputPath = env->GetStringUTFChars(jOutputPath, nullptr);
-    enc_par::g_outputPath = outputPath;
+    enc_par::outputPath = outputPath;
     env->ReleaseStringUTFChars(jOutputPath, outputPath);
 
     const char* audioPath = env->GetStringUTFChars(jAudioPath, nullptr);
-    enc_par::g_audioPath = strdup(audioPath);
+    enc_par::audioPath = strdup(audioPath);
     env->ReleaseStringUTFChars(jAudioPath, audioPath);
-    LOGD("音频参数: output=%s audioPath=%s", enc_par::g_outputPath.c_str(), enc_par::g_audioPath);
+    LOGD("音频参数: output=%s audioPath=%s", enc_par::outputPath.c_str(), enc_par::audioPath);
 }
 
 extern "C" JNIEXPORT void JNICALL
@@ -696,9 +697,17 @@ Java_com_kgmdecoder_app_MainActivity_passOutputPath(JNIEnv *env, jobject thiz,
                                                     jstring jOutputPath) {
     std::lock_guard<std::mutex> lock(g_inputMutex);
     const char* outputPath = env->GetStringUTFChars(jOutputPath, nullptr);
-    enc_par::g_outputPath = outputPath;
+    enc_par::outputPath = outputPath;
     env->ReleaseStringUTFChars(jOutputPath, outputPath);
-    LOGD("输出路径: %s", enc_par::g_outputPath.c_str());
+    LOGD("输出路径: %s", enc_par::outputPath.c_str());
+}
+
+// ============================
+// JNI 传递编码取消信号
+// ============================
+extern "C" JNIEXPORT void JNICALL
+Java_com_kgmdecoder_app_MainActivity_passCancelSignal(JNIEnv *env, jobject thiz) {
+    g_encodeCanceled = true;
 }
 
 // ============================

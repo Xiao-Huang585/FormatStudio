@@ -84,14 +84,14 @@ public:
      * 亮度用 encodeToFile(brightness,gamma)、其余用 encodeToFile()）。
      *
      * 分派规则：
-     * - "EncodeWithOtherEncoders"：用 enc_par::g_encoderVideoCodec /
-     *   g_encoderAudioCodec 查找编码器，其余参数沿用源；复制源元数据
-     * - "EncodeWithCompress"：用 enc_par::g_compressLevel 缩放码率/帧率/分辨率/采样率
+     * - "EncodeWithOtherEncoders"：用 enc_par::encoderVideoCodec /
+     *   encoderAudioCodec 查找编码器，其余参数沿用源；复制源元数据
+     * - "EncodeWithCompress"：用 enc_par::compressLevel 缩放码率/帧率/分辨率/采样率
      * - "EncodeWithTrim" / "EncodeWithBrightness"：复用源编码器与全部源参数；复制源元数据
      * - "EncodeWithMetadata"：复用源编码器与全部源参数；不复制源元数据（只写用户填写的字段）
      * - "EncodeWithExtraAudio"：初始化新的音频文件
      *
-     * 输出路径取自 enc_par::g_outputPath，为空时返回 -EINVAL。
+     * 输出路径取自 enc_par::outputPath，为空时返回 -EINVAL。
      *
      * @param functionName 功能名（与 Selecting 返回的 Function 一致）
      * @return 0 表示成功，负数表示错误码

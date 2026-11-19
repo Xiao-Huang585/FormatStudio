@@ -80,16 +80,38 @@
         app:layout_constraintEnd_toEndOf="parent"
         tools:visibility="visible">
 
-        <com.google.android.material.progressindicator.LinearProgressIndicator
-            android:id="@+id/progress_bar"
+        <!-- 第一行：进度条占满剩余宽度，取消按钮跟在右边 -->
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:max="100"
-            android:progress="0"
-            app:indicatorColor="@color/m3_primary"
-            app:trackColor="@color/m3_surface_container_high"
-            app:trackThickness="3dp"
-            app:trackCornerRadius="2dp" />
+            android:orientation="horizontal"
+            android:gravity="center_vertical">
+
+            <com.google.android.material.progressindicator.LinearProgressIndicator
+                android:id="@+id/progress_bar"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:max="100"
+                android:progress="0"
+                app:indicatorColor="@color/m3_primary"
+                app:trackColor="@color/m3_surface_container_high"
+                app:trackThickness="3dp"
+                app:trackCornerRadius="2dp" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btn_cancel"
+                style="@style/Widget.KgmDecoder.Button"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:minWidth="0dp"
+                android:paddingStart="12dp"
+                android:paddingEnd="12dp"
+                android:text="@string/MainActivity_cancel"
+                android:textColor="@color/m3_error" />
+
+        </LinearLayout>
 
         <TextView
             android:id="@+id/tv_progress"

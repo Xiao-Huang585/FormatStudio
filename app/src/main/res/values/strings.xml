@@ -28,6 +28,12 @@
 
     <string name="MainActivity_failed">Failed</string>
 
+    <string name="MainActivity_cancel">Cancel</string>
+
+    <string name="MainActivity_cancelling">Cancelling…</string>
+
+    <string name="MainActivity_cancelled">Cancelled</string>
+
     <string name="Help_title">Help</string>
 
     <string name="Help_experimental_functions">"Experimental functions(unused): "</string>
