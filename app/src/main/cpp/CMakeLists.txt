@@ -190,3 +190,11 @@ target_link_libraries(native
         log
         OpenSLES
 )
+
+# ============================
+# 体积优化：非 Debug 构建剥离符号表
+# Debug 保留符号便于崩溃/backtrace 定位；Release 去掉后 libnative.so 体积可大幅减小
+# ============================
+if(NOT CMAKE_BUILD_TYPE STREQUAL "Debug")
+    target_link_options(native PRIVATE "-s")
+endif()

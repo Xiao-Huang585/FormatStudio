@@ -3,8 +3,10 @@
     <!-- 应用名称，对应 AndroidManifest.xml 中的 @string/app_name -->
     <string name="app_name">Format Studio</string>
 
+    <!-- 版本号 -->
+
     <!-- 帮助的更新内容 -->
-    <string name="Help_content">%1$s\n1. 新的功能\"使用外部音频编码\"\n2. 新增编码进度条\n3. Help界面提供项目网址\n</string>
+    <string name="Help_content">%1$s\n1. 新的功能\"重封装容器\", 作为\"通过其他编码器编码\"的子功能(为了减少功能按钮的冗余)\n2. 新的功能\"清除元数据\", 同样作为\"通过元数据编码\"的子功能\n3. 在编码时可以取消编码</string>
 
     <!-- 可选：如果你的界面有标题栏，可添加此属性 -->
     <string name="title_activity_main">解码</string>
@@ -15,24 +17,35 @@
 
     <string name="MainActivity_pickBtnHint">选择</string>
 
+    <string name="MainActivity_preparing">准备中</string>
+
+    <string name="MainActivity_encoding">编码中</string>
+
+    <string name="MainActivity_finalizing">结束中</string>
+
+    <string name="MainActivity_done">完成</string>
+
     <string name="MainActivity_failed">失败</string>
+
     <string name="MainActivity_cancel">取消</string>
+
     <string name="MainActivity_cancelling">正在取消…</string>
+
     <string name="MainActivity_cancelled">已取消</string>
+
     <string name="Help_title">帮助</string>
 
     <string name="Help_experimental_functions">"实验性功能(暂未使用): "</string>
 
     <string name="Help_encodeThreads">"编码线程: "</string>
+
     <string name="Help_encodeCommentKeyValue">"设置文件信息: "</string>
+
     <string name="Help_encodeCommentKeyValue_desc">设置文件的comment键值对</string>
+
+    <!-- 项目网址入口（点击后用浏览器打开） -->
+
     <string name="Help_toast_noBrowser">未找到可用的浏览器</string>
-
-
-
-
-
-
 
     <string name="Selecting_title">选择功能:</string>
 
@@ -42,14 +55,22 @@
 
     <string name="Selecting_encodeWithOtherEncoders">使用其他编码器编码</string>
 
+    <string name="Selecting_remux">重封装</string>
+
     <string name="Selecting_re_encode">重新编码</string>
+
     <string name="Selecting_encodeWithCompress">压缩文件</string>
 
     <string name="Selecting_encodeWithTrim">截断时长</string>
 
+    <string name="Selecting_encodeWithBrightness">设置视频亮度</string>
+
     <string name="Selecting_encodeWithMetadata">修改元数据</string>
+
     <string name="Selecting_encodeWithAudioFile">外部音频编码</string>
+
     <string name="Selecting_encodeWithExtractAudio">截取音频文件</string>
+
     <string name="Selecting_parametersTitle">设置参数</string>
 
     <string name="Selecting_subtitle">请选择要执行的功能</string>
@@ -63,13 +84,12 @@
     <string name="Selecting_audioEncoderLabel">音频编码器</string>
 
     <string name="Selecting_remuxLabel">重封装类型</string>
+
     <string name="Selecting_setCompressLevel">设置压缩等级</string>
 
     <string name="Selecting_setTrimStartTime">开始时间(秒)</string>
 
     <string name="Selecting_setTrimEndTime">结束时间(秒)</string>
-
-    <string name="Selecting_encodeWithBrightness">设置视频亮度</string>
 
     <string name="Selecting_setBrightness">亮度</string>
 
@@ -77,10 +97,28 @@
 
     <string name="Selecting_setGamma">Gamma值</string>
 
-    <string name="Selecting_gamma_desc">0.5~3.0, 1.0=不变, &gt;gt1.0变亮, &lt;1.0变暗</string>
+    <string name="Selecting_gamma_desc">0.5~3.0, 1.0=不变, &gt;1.0变亮, &lt;1.0变暗</string>
+
+    <string name="Selecting_set">设置</string>
+
+    <string name="Selecting_clear">清除</string>
+
+    <string name="Selecting_setArtist">艺术家</string>
+
+    <string name="Selecting_setAlbum">专辑</string>
+
+    <string name="Selecting_setAlbumArtist">专辑艺术家</string>
+
+    <string name="Selecting_setGenre">流派</string>
+
+    <string name="Selecting_setTitle">标题</string>
+
+    <string name="Selecting_setDate">日期</string>
 
     <string name="Selecting_setLanguage">语言</string>
+
     <string name="Selecting_setAudioPath">音频文件</string>
+
     <string name="Selecting_confirm">确认</string>
 
     <!-- Toast 提示文本 -->
@@ -100,18 +138,8 @@
     <string name="Selecting_toast_invalidBrightness">非法的亮度(-128~127)</string>
 
     <string name="Selecting_toast_invalidGamma">非法的Gamma值(0.5~3.0)</string>
-    <string name="Selecting_setArtist">艺术家</string>
-    <string name="Selecting_setAlbum">专辑</string>
-    <string name="Selecting_setAlbumArtist">专辑艺术家</string>
-    <string name="Selecting_setGenre">流派</string>
-    <string name="Selecting_setTitle">标题</string>
-    <string name="Selecting_setDate">日期</string>
-    <string name="Selecting_toast_invalidMetadata">没有任何可用的元数据</string>
-    <string name="Selecting_toast_invalidAudioPath">请输入音频路径</string>
-    <string name="MainActivity_preparing">准备中</string>
-    <string name="MainActivity_encoding">编码中</string>
-    <string name="MainActivity_finalizing">结束中</string>
-    <string name="MainActivity_done">完成</string>
-    <string name="Selecting_remux">重封装</string>
-</resources>
 
+    <string name="Selecting_toast_invalidMetadata">没有任何可用的元数据</string>
+
+    <string name="Selecting_toast_invalidAudioPath">请输入音频路径</string>
+</resources>

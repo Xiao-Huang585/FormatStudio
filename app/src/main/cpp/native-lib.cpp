@@ -924,6 +924,39 @@ void cppMain(jobject thiz) {
                     continue;
                 }
 
+                if (functionName == "EncodeWithClearMetadata") {
+                    cout << String("===== 开始清空元数据 =====", "Start clear metadata =====") << endl;
+                    cout << String("输出路径: ", "Output path: ") << enc_par::outputPath << endl;
+                    cout.flush();
+
+                    if (enc_par::outputPath.empty()) {
+                        cout << String("输出路径为空, 取消编码", "Output path is empty, canceled") << endl;
+                        cout.flush();
+                        continue;
+                    }
+
+                    int initRet = ffmpeg->openOutput("EncodeWithMetadata");
+                    if (initRet != 0) {
+                        cout << String("元数据清空输出初始化失败，错误码: ", "Clear metadata output init failed, error code: ")
+                             << initRet << endl;
+                        cout.flush();
+                        continue;
+                    }
+
+                    int encRet = ffmpeg->encodeToFile();
+                    if (encRet == 0) {
+                        cout << String("元数据清空编码完成！", "Clear metadata encoding finished!") << endl;
+                    } else {
+                        cout << String("元数据清空编码失败，错误码: ", "Clear metadata encoding failed, error code: ")
+                             << encRet << endl;
+                    }
+                    finalizeOutput(encRet);
+                    cout.flush();
+
+                    // 结果保留在控制台，下一条命令到达时主循环会自动清空
+                    continue;
+                }
+
                 if (functionName == "EncodeWithExtraAudio" && (ffmpeg->hasVideo())) {
                     cout << String("===== 开始外部音频编码 =====", "===== Start extra audio encoding =====") << endl;
                     cout << String("输出路径: ", "Output path: ") << enc_par::outputPath << endl;
@@ -936,7 +969,7 @@ void cppMain(jobject thiz) {
                         continue;
                     }
 
-                    int initRet = ffmpeg->openOutput("EncodeWithExtraAudio");
+                    int initRet = ffmpeg->openOutput(functionName);
                     if (initRet != 0) {
                         cout << String("外部音频输出初始化失败, 错误码: ", "Extra audio init failed, error code: ")
                              << initRet << endl;

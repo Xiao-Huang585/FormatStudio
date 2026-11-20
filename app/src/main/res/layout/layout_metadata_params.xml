@@ -2,11 +2,12 @@
 <androidx.constraintlayout.widget.ConstraintLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
-    android:layout_width="match_parent"
-    android:layout_height="wrap_content"
     xmlns:tools="http://schemas.android.com/tools"
-    tools:background="@android:color/transparent">
+    tools:background="@android:color/transparent"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content">
 
+    <!-- 窗口标题 -->
     <TextView
         android:id="@+id/setParameter"
         android:layout_width="wrap_content"
@@ -20,7 +21,7 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintBottom_toTopOf="@+id/et_output_path" />
 
-    <!-- 输出路径 -->
+    <!-- 输出路径：不属于元数据字段，保持独立在包裹层之外 -->
     <EditText
         android:id="@+id/et_output_path"
         android:layout_width="0dp"
@@ -44,240 +45,204 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent" />
 
-    <TextView
-        android:layout_width="wrap_content"
+    <!-- ============ 元数据字段统一包裹层 ============
+         一个 Layout 包住全部 7 个元数据字段（标题/专辑/艺术家/专辑艺术家/流派/日期/语言），
+         输出路径在它外面。字段仍按「标题 TextView → 输入框 EditText」顺序排列。
+         ============================================ -->
+    <LinearLayout
+        android:id="@+id/ll_metadata_group"
+        android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_marginStart="24dp"
-        android:layout_marginBottom="10dp"
-        android:text="@string/Selecting_setTitle"
-        android:textColor="@color/m3_on_surface"
-        android:textSize="18sp"
-        android:textStyle="bold"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintBottom_toTopOf="@+id/et_title" />
-
-    <EditText
-        android:id="@+id/et_title"
-        android:layout_width="0dp"
-        android:layout_height="48dp"
-        android:layout_marginStart="24dp"
-        android:layout_marginTop="170dp"
+        android:layout_marginTop="24dp"
         android:layout_marginEnd="24dp"
-        android:background="@drawable/bg_input_bar"
-        android:imeOptions="actionDone"
-        android:selectAllOnFocus="true"
-        android:maxLines="1"
-        android:paddingStart="12dp"
-        android:paddingEnd="12dp"
-        android:textColor="@color/text_console"
-        android:textColorHint="@color/text_hint"
-        android:textSize="15sp"
+        android:layout_marginBottom="24dp"
+        android:orientation="vertical"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="parent" />
+        app:layout_constraintTop_toBottomOf="@+id/et_output_path">
 
-    <!-- 专辑 -->
+        <!-- 标题 -->
+        <TextView
+            android:id="@+id/tv_title"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="0dp"
+            android:text="@string/Selecting_setTitle"
+            android:textColor="@color/m3_on_surface"
+            android:textSize="18sp"
+            android:textStyle="bold" />
 
-    <TextView
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginStart="24dp"
-        android:layout_marginBottom="10dp"
-        android:text="@string/Selecting_setAlbum"
-        android:textColor="@color/m3_on_surface"
-        android:textSize="18sp"
-        android:textStyle="bold"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintBottom_toTopOf="@+id/et_album" />
+        <EditText
+            android:id="@+id/et_title"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:layout_marginTop="8dp"
+            android:background="@drawable/bg_input_bar"
+            android:imeOptions="actionDone"
+            android:maxLines="1"
+            android:paddingStart="12dp"
+            android:paddingEnd="12dp"
+            android:selectAllOnFocus="true"
+            android:textColor="@color/text_console"
+            android:textColorHint="@color/text_hint"
+            android:textSize="15sp" />
 
-    <EditText
-        android:id="@+id/et_album"
-        android:layout_width="0dp"
-        android:layout_height="48dp"
-        android:layout_marginStart="24dp"
-        android:layout_marginTop="270dp"
-        android:layout_marginEnd="24dp"
-        android:background="@drawable/bg_input_bar"
-        android:imeOptions="actionDone"
-        android:selectAllOnFocus="true"
-        android:maxLines="1"
-        android:paddingStart="12dp"
-        android:paddingEnd="12dp"
-        android:textColor="@color/text_console"
-        android:textColorHint="@color/text_hint"
-        android:textSize="15sp"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="parent" />
+        <!-- 专辑 -->
+        <TextView
+            android:id="@+id/tv_album"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="24dp"
+            android:text="@string/Selecting_setAlbum"
+            android:textColor="@color/m3_on_surface"
+            android:textSize="18sp"
+            android:textStyle="bold" />
 
-    <!-- 艺术家 -->
+        <EditText
+            android:id="@+id/et_album"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:layout_marginTop="8dp"
+            android:background="@drawable/bg_input_bar"
+            android:imeOptions="actionDone"
+            android:maxLines="1"
+            android:paddingStart="12dp"
+            android:paddingEnd="12dp"
+            android:selectAllOnFocus="true"
+            android:textColor="@color/text_console"
+            android:textColorHint="@color/text_hint"
+            android:textSize="15sp" />
 
-    <TextView
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginStart="24dp"
-        android:layout_marginBottom="10dp"
-        android:text="@string/Selecting_setArtist"
-        android:textColor="@color/m3_on_surface"
-        android:textSize="18sp"
-        android:textStyle="bold"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintBottom_toTopOf="@+id/et_artist" />
+        <!-- 艺术家 -->
+        <TextView
+            android:id="@+id/tv_artist"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="24dp"
+            android:text="@string/Selecting_setArtist"
+            android:textColor="@color/m3_on_surface"
+            android:textSize="18sp"
+            android:textStyle="bold" />
 
-    <EditText
-        android:id="@+id/et_artist"
-        android:layout_width="0dp"
-        android:layout_height="48dp"
-        android:layout_marginStart="24dp"
-        android:layout_marginTop="370dp"
-        android:layout_marginEnd="24dp"
-        android:background="@drawable/bg_input_bar"
-        android:imeOptions="actionDone"
-        android:selectAllOnFocus="true"
-        android:maxLines="1"
-        android:paddingStart="12dp"
-        android:paddingEnd="12dp"
-        android:textColor="@color/text_console"
-        android:textColorHint="@color/text_hint"
-        android:textSize="15sp"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="parent" />
+        <EditText
+            android:id="@+id/et_artist"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:layout_marginTop="8dp"
+            android:background="@drawable/bg_input_bar"
+            android:imeOptions="actionDone"
+            android:maxLines="1"
+            android:paddingStart="12dp"
+            android:paddingEnd="12dp"
+            android:selectAllOnFocus="true"
+            android:textColor="@color/text_console"
+            android:textColorHint="@color/text_hint"
+            android:textSize="15sp" />
 
-    <!-- 专辑艺术家 -->
+        <!-- 专辑艺术家 -->
+        <TextView
+            android:id="@+id/tv_albumArtist"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="24dp"
+            android:text="@string/Selecting_setAlbumArtist"
+            android:textColor="@color/m3_on_surface"
+            android:textSize="18sp"
+            android:textStyle="bold" />
 
-    <TextView
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginStart="24dp"
-        android:layout_marginBottom="10dp"
-        android:text="@string/Selecting_setAlbumArtist"
-        android:textColor="@color/m3_on_surface"
-        android:textSize="18sp"
-        android:textStyle="bold"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintBottom_toTopOf="@+id/et_albumArtist" />
+        <EditText
+            android:id="@+id/et_albumArtist"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:layout_marginTop="8dp"
+            android:background="@drawable/bg_input_bar"
+            android:imeOptions="actionDone"
+            android:maxLines="1"
+            android:paddingStart="12dp"
+            android:paddingEnd="12dp"
+            android:selectAllOnFocus="true"
+            android:textColor="@color/text_console"
+            android:textColorHint="@color/text_hint"
+            android:textSize="15sp" />
 
-    <EditText
-        android:id="@+id/et_albumArtist"
-        android:layout_width="0dp"
-        android:layout_height="48dp"
-        android:layout_marginStart="24dp"
-        android:layout_marginTop="470dp"
-        android:layout_marginEnd="24dp"
-        android:background="@drawable/bg_input_bar"
-        android:imeOptions="actionDone"
-        android:selectAllOnFocus="true"
-        android:maxLines="1"
-        android:paddingStart="12dp"
-        android:paddingEnd="12dp"
-        android:textColor="@color/text_console"
-        android:textColorHint="@color/text_hint"
-        android:textSize="15sp"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="parent" />
+        <!-- 流派 -->
+        <TextView
+            android:id="@+id/tv_genre"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="24dp"
+            android:text="@string/Selecting_setGenre"
+            android:textColor="@color/m3_on_surface"
+            android:textSize="18sp"
+            android:textStyle="bold" />
 
-    <!-- 流派 -->
+        <EditText
+            android:id="@+id/et_genre"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:layout_marginTop="8dp"
+            android:background="@drawable/bg_input_bar"
+            android:imeOptions="actionDone"
+            android:maxLines="1"
+            android:paddingStart="12dp"
+            android:paddingEnd="12dp"
+            android:selectAllOnFocus="true"
+            android:textColor="@color/text_console"
+            android:textColorHint="@color/text_hint"
+            android:textSize="15sp" />
 
-    <TextView
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginStart="24dp"
-        android:layout_marginBottom="10dp"
-        android:text="@string/Selecting_setGenre"
-        android:textColor="@color/m3_on_surface"
-        android:textSize="18sp"
-        android:textStyle="bold"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintBottom_toTopOf="@+id/et_genre" />
+        <!-- 日期 -->
+        <TextView
+            android:id="@+id/tv_date"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="24dp"
+            android:text="@string/Selecting_setDate"
+            android:textColor="@color/m3_on_surface"
+            android:textSize="18sp"
+            android:textStyle="bold" />
 
-    <EditText
-        android:id="@+id/et_genre"
-        android:layout_width="0dp"
-        android:layout_height="48dp"
-        android:layout_marginStart="24dp"
-        android:layout_marginTop="570dp"
-        android:layout_marginEnd="24dp"
-        android:background="@drawable/bg_input_bar"
-        android:imeOptions="actionDone"
-        android:maxLines="1"
-        android:paddingStart="12dp"
-        android:paddingEnd="12dp"
-        android:selectAllOnFocus="true"
-        android:textColor="@color/text_console"
-        android:textColorHint="@color/text_hint"
-        android:textSize="15sp"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="parent" />
+        <EditText
+            android:id="@+id/et_date"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:layout_marginTop="8dp"
+            android:background="@drawable/bg_input_bar"
+            android:imeOptions="actionDone"
+            android:maxLines="1"
+            android:paddingStart="12dp"
+            android:paddingEnd="12dp"
+            android:selectAllOnFocus="true"
+            android:textColor="@color/text_console"
+            android:textColorHint="@color/text_hint"
+            android:textSize="15sp" />
 
-    <!-- 日期 -->
+        <!-- 语言 -->
+        <TextView
+            android:id="@+id/tv_language"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="24dp"
+            android:text="@string/Selecting_setLanguage"
+            android:textColor="@color/m3_on_surface"
+            android:textSize="18sp"
+            android:textStyle="bold" />
 
-    <TextView
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginStart="24dp"
-        android:layout_marginBottom="10dp"
-        android:text="@string/Selecting_setDate"
-        android:textColor="@color/m3_on_surface"
-        android:textSize="18sp"
-        android:textStyle="bold"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintBottom_toTopOf="@+id/et_date" />
-
-    <EditText
-        android:id="@+id/et_date"
-        android:layout_width="0dp"
-        android:layout_height="48dp"
-        android:layout_marginStart="24dp"
-        android:layout_marginTop="670dp"
-        android:layout_marginEnd="24dp"
-        android:background="@drawable/bg_input_bar"
-        android:imeOptions="actionDone"
-        android:maxLines="1"
-        android:paddingStart="12dp"
-        android:paddingEnd="12dp"
-        android:selectAllOnFocus="true"
-        android:textColor="@color/text_console"
-        android:textColorHint="@color/text_hint"
-        android:textSize="15sp"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="parent" />
-
-    <!-- 语言 -->
-
-    <TextView
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginStart="24dp"
-        android:layout_marginBottom="10dp"
-        android:text="@string/Selecting_setLanguage"
-        android:textColor="@color/m3_on_surface"
-        android:textSize="18sp"
-        android:textStyle="bold"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintBottom_toTopOf="@+id/et_language" />
-
-    <EditText
-        android:id="@+id/et_language"
-        android:layout_width="0dp"
-        android:layout_height="48dp"
-        android:layout_marginStart="24dp"
-        android:layout_marginTop="770dp"
-        android:layout_marginEnd="24dp"
-        android:background="@drawable/bg_input_bar"
-        android:imeOptions="actionDone"
-        android:maxLines="1"
-        android:paddingStart="12dp"
-        android:paddingEnd="12dp"
-        android:selectAllOnFocus="true"
-        android:textColor="@color/text_console"
-        android:textColorHint="@color/text_hint"
-        android:textSize="15sp"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="parent" />
+        <EditText
+            android:id="@+id/et_language"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:layout_marginTop="8dp"
+            android:background="@drawable/bg_input_bar"
+            android:imeOptions="actionDone"
+            android:maxLines="1"
+            android:paddingStart="12dp"
+            android:paddingEnd="12dp"
+            android:selectAllOnFocus="true"
+            android:textColor="@color/text_console"
+            android:textColorHint="@color/text_hint"
+            android:textSize="15sp" />
+    </LinearLayout>
 
 </androidx.constraintlayout.widget.ConstraintLayout>

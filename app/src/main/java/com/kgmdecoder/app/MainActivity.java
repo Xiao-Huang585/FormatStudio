@@ -11,8 +11,11 @@ import android.content.Intent;
 import android.content.res.Configuration;
 import android.net.Uri;
 import android.os.Build;
+import android.os.Handler;
 import android.os.LocaleList;
+import android.os.Looper;
 import android.provider.DocumentsContract;
+import android.provider.OpenableColumns;
 import android.os.Bundle;
 import android.view.GestureDetector;
 import android.view.KeyEvent;
@@ -40,6 +43,9 @@ import androidx.core.view.WindowInsetsControllerCompat;
 import com.google.android.material.progressindicator.LinearProgressIndicator;
 import com.google.android.material.textfield.TextInputLayout;
 
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
 import java.util.Locale;
 
 /**
@@ -165,6 +171,10 @@ public class MainActivity extends ComponentActivity {
             }
         } else if (requestCode == 200) {
             // 来自 Selecting 的功能选择
+            if (data == null) {
+                Log.w(TAG, "Selecting 未返回数据，忽略本次结果");
+                return;
+            }
             String function = data.getStringExtra("Function");
             if (function != null && selectedFilePath != null) {
                 Log.d(TAG, "文件: " + selectedFilePath + " 功能: " + function);
@@ -241,6 +251,11 @@ public class MainActivity extends ComponentActivity {
 
                     passMetadataConfig(outputPath, title, album, artist, albumArtist, genre, date, language);
                     passInputToCpp(selectedFilePath + "\n" + function);
+                } else if ("EncodeWithClearMetadata".equals(function)) {
+                    String outputPath = data.getStringExtra("OutputPath");
+
+                    passOutputPath(outputPath);
+                    passInputToCpp(selectedFilePath + "\n" + function);
                 } else if ("EncodeWithExtraAudio".equals(function)) {
                     String outputPath = data.getStringExtra("OutputPath");
                     String audioPath = data.getStringExtra("AudioPath");
@@ -279,6 +294,126 @@ public class MainActivity extends ComponentActivity {
         } catch (Exception ignored) {
         }
         return uri.toString();
+    }
+
+    // ============================
+    // 外部文件入口：其他 App 通过 ACTION_SEND / ACTION_VIEW 分享进来的文件
+    // ============================
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        handleShareIntent(intent);
+    }
+
+    /**
+     * 解析 SEND / VIEW 的 Intent，取出文件 Uri
+     */
+    private void handleShareIntent(Intent intent) {
+        if (intent == null) return;
+        String action = intent.getAction();
+        Uri uri = null;
+        if (Intent.ACTION_SEND.equals(action)) {
+            Object extra = intent.getParcelableExtra(Intent.EXTRA_STREAM);
+            if (extra instanceof Uri) uri = (Uri) extra;
+        } else if (Intent.ACTION_VIEW.equals(action)) {
+            uri = intent.getData();
+        }
+        if (uri == null) {
+            Log.d(TAG, "handleShareIntent: 无有效 Uri, action=" + action);
+            return;
+        }
+        final Uri sharedUri = uri;
+        Log.d(TAG, "handleShareIntent: action=" + action + " uri=" + sharedUri);
+        // 延迟到 onCreate 结束、C++ 主线程就绪后再处理
+        new Handler(Looper.getMainLooper()).postDelayed(() -> openUriAsFile(sharedUri), 400);
+    }
+
+    /**
+     * 把外部 Uri 当作"用户选了一个文件"处理：
+     * kgm/ncm 直接解密；其余进 Selecting 选功能
+     */
+    private void openUriAsFile(Uri uri) {
+        String path = resolveRealPath(uri);
+        if (path == null) {
+            Log.e(TAG, "openUriAsFile: 无法获取文件路径 " + uri);
+            return;
+        }
+        String lowerPath = path.toLowerCase();
+        if (lowerPath.endsWith(".kgm") || lowerPath.endsWith(".kgm.flac") || lowerPath.endsWith(".ncm")) {
+            passInputToCpp(path);
+            return;
+        }
+        selectedFilePath = path;
+        boolean opened = nativeOpenFile(path);
+        Log.d(TAG, "分享文件: " + path + " → " + (opened ? "成功" : "失败"));
+        Intent intent = new Intent(this, Selecting.class);
+        intent.putExtra("InputPath", path);
+        selectingLauncher.launch(intent);
+    }
+
+    /**
+     * 优先取真实路径；content:// 等无法解析时复制到 cache，返回副本路径
+     */
+    private String resolveRealPath(Uri uri) {
+        if (uri == null) return null;
+        // file:// 直接取路径，不必复制
+        if ("file".equals(uri.getScheme())) {
+            String p = uri.getPath();
+            if (p != null && new File(p).exists()) return p;
+        }
+        String path = getRealPath(uri);
+        if (path != null && !path.startsWith("content://") && new File(path).exists()) {
+            return path;
+        }
+        return copyUriToCache(uri);
+    }
+
+    /**
+     * 清理 cache 中超过 1 小时的分享副本，避免长期占用存储
+     */
+    private void cleanupSharedCache() {
+        File[] files = getCacheDir().listFiles();
+        if (files == null) return;
+        long now = System.currentTimeMillis();
+        for (File f : files) {
+            if (f.getName().startsWith("shared_") && now - f.lastModified() > 3600_000L) {
+                //noinspection ResultOfMethodCallIgnored
+                f.delete();
+            }
+        }
+    }
+
+    /**
+     * 把 Uri 内容复制到应用 cache 目录（FFmpeg 只能读真实路径）
+     */
+    @SuppressLint("Range")
+    private String copyUriToCache(Uri uri) {
+        cleanupSharedCache();
+        try {
+            String name = null;
+            try (android.database.Cursor c = getContentResolver().query(uri, null, null, null, null)) {
+                if (c != null && c.moveToFirst()) {
+                    int idx = c.getColumnIndex(OpenableColumns.DISPLAY_NAME);
+                    if (idx >= 0) name = c.getString(idx);
+                }
+            }
+            if (name == null || name.isEmpty()) name = "shared_file";
+            name = name.replace('/', '_');
+            File dst = new File(getCacheDir(), "shared_" + System.currentTimeMillis() + "_" + name);
+            try (InputStream in = getContentResolver().openInputStream(uri);
+                 FileOutputStream out = new FileOutputStream(dst)) {
+                if (in == null) return null;
+                byte[] buf = new byte[8192];
+                int n;
+                while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+            }
+            Log.d(TAG, "已复制分享文件到: " + dst.getAbsolutePath() + " (" + dst.length() + " bytes)");
+            return dst.getAbsolutePath();
+        } catch (Exception e) {
+            Log.e(TAG, "copyUriToCache 失败: " + e);
+            return null;
+        }
     }
 
     // ============================
@@ -377,6 +512,9 @@ public class MainActivity extends ComponentActivity {
         triggerCppToCallJava();
 
         releaseFFmpeg();
+
+        // 处理外部分享 / "用此应用打开"进来的文件
+        handleShareIntent(getIntent());
     }
 
     /**

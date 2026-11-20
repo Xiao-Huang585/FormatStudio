@@ -1,23 +1,45 @@
 # FormatStudio
 
-一个 Android JNI 项目，最初用于解密酷狗 `.kgm` 加密格式，现已扩展为支持音视频信息解析、视频播放的多功能工具。
+一个 Android JNI 项目，最初用于解密酷狗 `.kgm` 加密音频，现已扩展为集音视频信息解析、FFmpeg 重编码与编辑、视频播放于一体的多功能工具。
 
 [English](README.md)
 
 ## 功能
 
-- `.kgm` / `.kgm.flac` 文件解密 → MP3
-- 音视频媒体信息解析（容器、编码器、分辨率、码率、时长等）
-- 视频播放（基于 FFmpeg + ANativeWindow 直接渲染）
-- 深色/浅色主题自适应
-- 多 Activity 页面导航（主界面、功能选择）
-- 适配英文
+### 解密
+
+- `.kgm` / `.kgm.flac` 文件解密 → MP3（由 `libkgm_decoder.so` 完成）
+- `.ncm` 文件解密 → MP3 / FLAC（由 `libncm_dump.so` 完成）
+
+### 信息解析与播放
+
+- 音视频媒体信息解析——容器、音视频编码器、分辨率、码率、时长、采样率、声道、元数据、封面
+- 视频 / 音频播放，基于 FFmpeg + ANativeWindow 直接渲染（横竖屏自适应、全屏切换、点按显示控制）
+
+### 重编码与编辑（FFmpeg）
+
+- **指定编码器重编码**——按名称选择视频 / 音频编码器，可设置码率、preset、帧率和采样率
+- **重封装（Remux）**——不重新编码，仅更换封装格式（快速、无损）
+- **压缩**——在源参数基础上提供 1~10 级压缩
+- **截取**——按时间范围裁切片段
+- **亮度 / Gamma**——编码同时调整亮度与伽马
+- **元数据**——写入标题 / 艺术家 / 专辑 / 专辑艺术家 / 流派 / 日期 / 语言标签
+- **分离音频**——从视频文件中提取音频流并单独输出
+- **替换音频**——用外部音频文件作为音轨重新编码视频
+
+### 界面
+
+- 控制台风格主界面，带实时进度条与取消按钮
+- 功能选择页，每个功能有独立的参数面板
+- Material 3 主题，深色 / 浅色自动适配
+- 中英双语，支持按应用设置语言（Android 13+）
 
 ## 系统要求
 
 - Android Studio Hedgehog / Iguana 或更高版本
-- Android SDK 26+（minSdk 26）
-- C++23 标准（CMake 编译）
+- Android SDK 26+（`minSdk 26`，`targetSdk 34`）
+- JDK 17
+- C++23 标准（CMake 3.22.1）
 - 仅支持 `arm64-v8a` 架构（暂不兼容 32 位）
 
 ## 构建步骤
@@ -27,7 +49,7 @@
 3. 等待 Gradle Sync 完成
 4. 点击 Build → Make Project
 
-> **注意**：本项目需要预编译的 FFmpeg 静态库。请确保 `app/src/main/cpp/libs/`（或你的 CMake 配置路径）下包含所需的 `.a` 文件。
+> **注意**：本项目需要预编译的 FFmpeg 静态库与预编译 `.so` 库。请确保 `app/src/main/cpp/libs/arm64-v8a/` 下包含所需的 `.a` 文件、`app/src/main/jniLibs/arm64-v8a/` 下包含所需的 `.so` 文件。
 
 ## 项目结构
 
@@ -35,18 +57,20 @@
 app/src/main/
 ├── cpp/                          # C++ 原生代码
 │   ├── 3rdparty/avcpp/           # avcpp（FFmpeg C++ 封装）
-│   ├── YsPlayer/                 # YsPlayer 播放器源码
-│   ├── include/                  # FFmpeg / OpenSSL / 第三方库头文件
-│   ├── libs/                     # 预编译第三方静态库（.a）
-│   ├── FFmpeg.cpp / .h           # FFmpeg 封装层
-│   ├── functions.cpp / .h        # JNI 桥接函数
-│   ├── native-lib.cpp            # C++ 主入口
-│   ├── help.cpp                  # 帮助界面的JNI函数
-│   └── strings.cpp / .h          # C++侧多语言字符串实现
+│   ├── YsPlayer/                 # YsPlayer 播放引擎（C++）
+│   ├── include/                  # FFmpeg / OpenSSL / x264 / x265 / lame 头文件
+│   ├── libs/arm64-v8a/           # 预编译第三方静态库（.a）
+│   ├── FFmpeg.cpp / .h           # FFmpeg 编解码封装层
+│   ├── native-lib.cpp            # JNI 主入口（命令分发）
+│   ├── functions.cpp / .h        # JNI 桥接函数与 enc_par 参数存储
+│   ├── help.cpp                  # 帮助界面的 JNI 函数
+│   └── strings.cpp / .h          # C++ 侧多语言字符串实现
 ├── java/com/kgmdecoder/app/      # Java 源码
-│   ├── MainActivity.java         # 主界面（控制台 + 视频播放）
-│   ├── Selecting.java            # 功能选择页
-│   └── Help.java                 # 帮助页
+│   ├── MainActivity.java         # 主界面（控制台 + 视频播放 + JNI 回调）
+│   ├── Selecting.java            # 功能选择页与参数面板
+│   ├── Help.java                 # 帮助页
+│   ├── FilePickerButton.java     # SAF 文件选择器辅助类
+│   └── YsPlayer*.java            # 播放视图、EGL 与着色器辅助类
 ├── jniLibs/arm64-v8a/            # 预编译 .so 库
 ├── res/                          # 资源文件（布局、颜色、图标）
 └── AndroidManifest.xml           # 应用清单
@@ -56,13 +80,15 @@ app/src/main/
 
 | 组件     | 技术                                               |
 | -------- | ---------------------------------------------------|
+| 语言     | Java 17 + C++23 (JNI)                              |
+| 媒体处理 | FFmpeg（GPL 构建），包括 lame、x264、x265          |
 | C++ 封装 | avcpp (BSD-3)                                      |
-| UI       | 原生 Android View + ConstraintLayout               |
-| 媒体处理 | FFmpeg 5.x / 6.x / 7.x (GPL), 包括lame, x264, x265 |
-| 构建     | Gradle + CMake                                     |
-| 渲染     | ANativeWindow + OpenGL ES                          |
 | 视频播放 | YsPlayer (Apache-2.0)                              |
-| 语言     | Java + C++ (JNI)                                   |
+| 渲染     | ANativeWindow + OpenGL ES                          |
+| 构建     | Gradle + CMake                                     |
+| UI       | 原生 Android View、ConstraintLayout、Material 3    |
+
+> 完整支持的编码器清单见 [`支持的编码器.txt`](支持的编码器.txt)。
 
 ## 签名
 
@@ -75,11 +101,11 @@ app/src/main/
 
 | 库                | 许可证                          | 说明                                          |
 | ----------------- | ------------------------------- | ----------------------------------------------|
+| FFmpeg            | GPL-2.0+ / GPL-3.0+（整体作品） | 静态链接，启用了 GPL 组件（libx264、libx265） |
 | avcpp             | BSD-3-Clause                    | FFmpeg C++ 封装                               |
-| FFmpeg            | GPL-2.0+ / GPL-3.0+（整体作品） | 静态链接，启用了 GPL 组件                     |
-| kugou-kgm-decoder | 反 996 License v1.0             | 生成 `libkgm_decoder.so` 用于解密 `.kgm`文件  |
-| OpenSSL           | Apache-2.0                      | 加密支持                                      |
 | YsPlayer          | Apache-2.0                      | 视频播放器                                    |
+| OpenSSL           | Apache-2.0                      | 加密支持                                      |
+| kugou-kgm-decoder | 反 996 License v1.0             | 生成 `libkgm_decoder.so` 用于解密 `.kgm`文件  |
 | ncmdump           | MIT                             | 生成 `libncm_dump.so` 用于解密 `.ncm`文件     |
 | TagLib (libtag)   | LGPL-2.1-or-later               | 音频元数据读取，`libncm_dump.so` 的依赖       |
 

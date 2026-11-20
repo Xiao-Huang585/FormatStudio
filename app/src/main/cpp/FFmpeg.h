@@ -195,9 +195,10 @@ private:
 
     av::FormatContext extraFmtCtx_;
 
-    // 视频解码器（RAII 管理）
+    // 视频(图片)解码器（RAII 管理）
     av::VideoDecoderContext vdec_;
     int videoStreamIndex_ = -1;
+    bool isPicture_ = false;
 
     // 音频解码器（RAII 管理）
     av::AudioDecoderContext adec_;

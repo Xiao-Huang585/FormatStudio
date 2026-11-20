@@ -27,7 +27,7 @@ android {
         minSdk = 26
         targetSdk = 34
         versionCode = 1
-        versionName = "26.11.19"
+        versionName = "26.11.20"
 
         // CMake 配置（在 android.defaultConfig 中声明）
         externalNativeBuild {
@@ -67,6 +67,15 @@ android {
     // ============================================================
     // sourceSets - Java 源码目录配置
     // ============================================================
+
+    // ============================================================
+    // 资源语言裁剪：只保留中/英，砍掉 material/appcompat 自带的几十种语言
+    // （可显著减小 resources.arsc，不影响中英双语功能）
+    // ============================================================
+    androidResources {
+        localeFilters += listOf("zh", "en")
+    }
+
     sourceSets {
         getByName("main") {
             // Java 源码（包含 YsPlayer 的 Java 替代文件）
@@ -116,7 +125,8 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"

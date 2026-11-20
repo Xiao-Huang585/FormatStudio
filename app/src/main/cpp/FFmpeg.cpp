@@ -69,6 +69,7 @@ void FFmpeg::close() {
 
     videoStreamIndex_ = -1;
     audioStreamIndex_ = -1;
+    isPicture_        = false;
 
     if (fmtCtx_.isOpened()) {
         fmtCtx_.close();
@@ -148,8 +149,8 @@ int FFmpeg::openInput(const char* url) {
         AVMediaType type = st.mediaType();
 
         if (type == AVMEDIA_TYPE_VIDEO && videoStreamIndex_ < 0) {
-            AVCodecParameters* codecpar = st.raw()->codecpar;
-            if (codecpar->width == 0 || codecpar->height == 0) {
+            av::CodecParametersView codecpar = st.codecParameters();
+            if (codecpar.raw()->width == 0 || codecpar.raw()->height == 0) {
                 continue;
             }
 
@@ -163,6 +164,43 @@ int FFmpeg::openInput(const char* url) {
                 continue;
             }
             videoStreamIndex_ = static_cast<int>(i);
+
+            // 对于图片的基本检查：
+            // 1) demuxer 为 image2 / *_pipe 时，一定是单张图片（单文件打开走的就是这两个）
+            // 2) nb_frames == 1 是明确的单帧信号
+            // 3) codec 白名单兜底（jpg/png/gif/tiff 等），
+            //    但必须同时满足"无音频流 + 只有一条流 + 时长为 0/极短"，
+            //    否则会把 MJPEG 编码的视频（.avi 里的 mjpeg）误判成图片
+            av::Stream vStream = fmtCtx_.stream(videoStreamIndex_);
+            AVCodecID id = vStream.codecParameters().codecId();
+            int64_t nbFrames = vStream.raw()->nb_frames;
+
+            bool isImageDemuxer = false;
+            if (fmtCtx_.raw()->iformat && fmtCtx_.raw()->iformat->name) {
+                const char* dn = fmtCtx_.raw()->iformat->name;
+                isImageDemuxer = std::strstr(dn, "image2") != nullptr ||
+                                 std::strstr(dn, "_pipe") != nullptr;
+                LOGD("图片检查: demuxer=%s, codec=%s, nb_frames=%lld",
+                     dn, avcodec_get_name(id), (long long)nbFrames);
+            }
+
+            bool isImageCodec = id == AV_CODEC_ID_PNG || id == AV_CODEC_ID_MJPEG ||
+                                id == AV_CODEC_ID_JPEG2000 || id == AV_CODEC_ID_JPEGLS ||
+                                id == AV_CODEC_ID_JPEGXL || id == AV_CODEC_ID_JPEGXL_ANIM ||
+                                id == AV_CODEC_ID_JPEGXS || id == AV_CODEC_ID_WEBP ||
+                                id == AV_CODEC_ID_BMP || id == AV_CODEC_ID_GIF ||
+                                id == AV_CODEC_ID_TIFF;
+
+            double imgDur = fmtCtx_.raw()->duration > 0
+                            ? (double)fmtCtx_.raw()->duration / AV_TIME_BASE : 0.0;
+            bool singleShortStream = audioStreamIndex_ < 0 &&
+                                     fmtCtx_.streamsCount() == 1 && imgDur <= 0.2;
+
+            if ((isImageDemuxer || nbFrames == 1 || (isImageCodec && singleShortStream)) &&
+                !vStream.isAttachment()) {
+                cout << String("这是一张图片...", "It's a picture...") << endl;
+                isPicture_ = true;
+            }
         }
         else if (type == AVMEDIA_TYPE_AUDIO && audioStreamIndex_ < 0) {
             adec_ = av::AudioDecoderContext(st);
@@ -246,16 +284,25 @@ int FFmpeg::openOutput(const std::string& functionName) {
     if (outputPath.empty()) {
         cout << String("输出路径为空, 取消编码", "Output path is empty, encoding cancelled") << endl;
         cout.flush();
+        callJavaSetProgress(EncodeState::Failed);
         return -EINVAL;
     }
     if (!fmtCtx_.isOpened()) {
         cout << String("未打开输入文件...", "Input file not opened...") << endl;
         LOGD("未打开输出文件...");
+        callJavaSetProgress(EncodeState::Failed);
         return -EINVAL;
     }
     if (!hasVideo() && !hasAudio()) {
         cout << String("未找到音视频流...", "No audio/video stream found...") << endl;
         LOGD("未找到音视频流...");
+        callJavaSetProgress(EncodeState::Failed);
+        return -EINVAL;
+    }
+    if (isPicture_) {
+        cout << String("这似乎是一个图片...", "It seems like a picture...");
+        LOGD("这似乎是一个图片...");
+        callJavaSetProgress(EncodeState::Failed);
         return -EINVAL;
     }
 
@@ -307,9 +354,9 @@ int FFmpeg::openOutput(const std::string& functionName) {
         presetStr = "veryfast";
     } else if (functionName == "EncodeWithRemux") {
         remuxAll_ = true;
+        copySourceMetadata = true;
         videoID = AV_CODEC_ID_NONE;
         audioID = AV_CODEC_ID_NONE;
-        copySourceMetadata = true;
     } else if (functionName == "EncodeWithCompress") {
         // 压缩等级控制 码率/帧率/分辨率/采样率：level=1 最小体积, level=10 原画质
         int presetLevel = enc_par::compressLevel;
@@ -369,7 +416,7 @@ int FFmpeg::openOutput(const std::string& functionName) {
 
         // x264/x265/vp9 支持 preset 私有选项
         bool codecSupportPreset = false;
-        if (hasVideo() && (videoID == AV_CODEC_ID_H264 || videoID == AV_CODEC_ID_H265 ||
+        if (hasVideo() && (videoID == AV_CODEC_ID_H264 || videoID == AV_CODEC_ID_HEVC ||
                            videoID == AV_CODEC_ID_VP9)) {
             codecSupportPreset = true;
         }
@@ -915,7 +962,7 @@ int FFmpeg::openOutput(const std::string& functionName) {
             }
 
             // 音频编码提速：libmp3lame/FLAC 调低压缩级别（0=最快, 默认5）
-            if (aCodec.name() == "libmp3lame" || aCodec.name() == "flac") {
+            if (!std::strcmp(aCodec.name(), "libmp3lame") || !std::strcmp(aCodec.name(), "flac")) {
                 av_opt_set_int(aenc_.raw()->priv_data, "compression_level", 2, 0);
                 LOGD("音频编码器 %s 压缩级别设为 2(提速)", aCodec.name());
             }
@@ -1214,7 +1261,7 @@ bool FFmpeg::getMediaInfo() const {
 
     cout << String("流的数量: ", "Number of streams: ") << fmtCtx_.streamsCount() << endl;
 
-    if (hasVideo()) {
+    if (hasVideo() && !isPicture_) {
         AVStream* vStream = rawCtx->streams[videoStreamIndex_];
         AVRational frameRate = vStream->avg_frame_rate;
 
@@ -1271,6 +1318,15 @@ bool FFmpeg::getMediaInfo() const {
         entry = av_dict_get(aStream->metadata, "album_artist", nullptr, 0);
         if (entry && entry->value)
             cout << String("  专辑艺术家: ", "  Album artist: ") << entry->value << endl;
+    }
+
+    if (hasVideo() && isPicture_) {
+        AVStream* pStream = rawCtx->streams[videoStreamIndex_];
+
+        cout << String("\n[图片流]", "\n[Picture stream]") << endl;
+        cout << String("  流索引: ", "  Stream index: ") << videoStreamIndex_ << endl;
+        cout << String("  分辨率: ", "  Resolution: ") << pStream->codecpar->height << "x" << pStream->codecpar->width << endl;
+        cout << String("  Alpha格式: ", "Alpha format: ") << av_get_pix_fmt_name(static_cast<AVPixelFormat>(pStream->codecpar->format));
     }
 
     cout.flush();

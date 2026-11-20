@@ -1,5 +1,8 @@
 package com.kgmdecoder.app;
 
+import java.util.function.Consumer;
+import java.util.function.IntConsumer;
+
 import android.app.Activity;
 import android.content.Intent;
 import android.os.Bundle;
@@ -9,7 +12,6 @@ import android.view.ViewGroup;
 import android.view.inputmethod.EditorInfo;
 import android.view.animation.AccelerateInterpolator;
 import android.view.animation.DecelerateInterpolator;
-import android.widget.Adapter;
 import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
@@ -26,7 +28,7 @@ import androidx.activity.ComponentActivity;
 import com.google.android.material.tabs.TabLayout;
 
 enum FunctionWindow {
-    REMUX, EXTRACT_AUDIO, EXTRA_AUDIO, METADATA, BRIGHTNESS,
+    CLEAR_METADATA, REMUX, EXTRACT_AUDIO, EXTRA_AUDIO, METADATA, BRIGHTNESS,
     TRIM, COMPRESS, ENCODER, NONE
 }
 
@@ -61,8 +63,9 @@ public class Selecting extends ComponentActivity {
     private boolean fileHasVideo = false;
     private boolean fileHasAudio = false;
     private boolean remuxMode = false;
+    private boolean clearMetadataMode = false;
     // 本次打开窗口是否已经初始化过重封装格式下拉框
-    private boolean remuxInitialized = false;
+    private boolean remuxInited = false;
 
     // 保存当前已经加载的子view，供确认按钮读取控件
     private View currentSubView = null;
@@ -190,8 +193,9 @@ public class Selecting extends ComponentActivity {
         );
 
         encodeWithMetadataBtn.setOnClickListener(v -> {
+                clearMetadataMode = false;
+            window = FunctionWindow.METADATA;
                 showParamWindow(R.layout.layout_metadata_params, getString(R.string.Selecting_parametersTitle));
-                window = FunctionWindow.METADATA;
             }
         );
 
@@ -410,6 +414,21 @@ public class Selecting extends ComponentActivity {
                 setResult(RESULT_OK, res);
                 finish();
             }
+            if (window == FunctionWindow.CLEAR_METADATA) {
+                if (currentSubView == null) return;
+                EditText etOutputPath = currentSubView.findViewById(R.id.et_output_path);
+                String outputPath = etOutputPath.getText().toString().trim();
+                if (outputPath.isEmpty()) {
+                    Toast.makeText(this, getString(R.string.Selecting_toast_emptyOutputPath), Toast.LENGTH_SHORT).show();
+                    return;
+                }
+
+                Intent res = new Intent();
+                res.putExtra("Function", "EncodeWithClearMetadata");
+                res.putExtra("OutputPath", outputPath);
+                setResult(RESULT_OK, res);
+                finish();
+            }
             if (window == FunctionWindow.EXTRA_AUDIO) {
                 if (currentSubView == null) return;
                 EditText etOutputPath = currentSubView.findViewById(R.id.et_output_path);
@@ -448,7 +467,7 @@ public class Selecting extends ComponentActivity {
 
         // 如果打开的是编码器参数布局，在这里初始化spinner
         if (layoutId == R.layout.layout_encoder_params) {
-            remuxInitialized = false;
+            remuxInited = false;
             initEncoderSubView(currentSubView);
         }
 
@@ -502,7 +521,30 @@ public class Selecting extends ComponentActivity {
     private void setupTabs() {
         paramTabs.clearOnTabSelectedListeners();
         paramTabs.removeAllTabs();
+
         if (window == FunctionWindow.ENCODER || window == FunctionWindow.REMUX) {
+            // 切 tab 时切换"重新编码 / 容器重封装"两种模式的可见性
+            Consumer<Boolean> applyRemux = remux -> {
+                remuxMode = remux;
+                window = remux ? FunctionWindow.REMUX : FunctionWindow.ENCODER;
+                LinearLayout vGroup = currentSubView.findViewById(R.id.video_codec_group);
+                LinearLayout aGroup = currentSubView.findViewById(R.id.audio_codec_group);
+                LinearLayout remuxGroup = currentSubView.findViewById(R.id.remux_group);
+
+                if (vGroup != null)
+                    vGroup.setVisibility(remux ? View.GONE : (fileHasVideo ? View.VISIBLE : View.GONE));
+                if (aGroup != null)
+                    aGroup.setVisibility(remux ? View.GONE : (fileHasAudio ? View.VISIBLE : View.GONE));
+                if (remuxGroup != null)
+                    remuxGroup.setVisibility(remux ? View.VISIBLE : View.GONE);
+
+                // 第一次进入重封装页时才初始化格式下拉框，避免来回切换重置用户选择
+                if (remux && !remuxInited) {
+                    remuxInited = true;
+                    initEncoderSubView(currentSubView);
+                }
+            };
+
             // 默认第一个 tab 是"重新编码"
             paramTabs.addTab(paramTabs.newTab().setText(R.string.Selecting_re_encode));
             paramTabs.addTab(paramTabs.newTab().setText(R.string.Selecting_remux));
@@ -510,52 +552,55 @@ public class Selecting extends ComponentActivity {
 
             // 先选中再注册监听，避免程序性选中回调
             paramTabs.getTabAt(0).select();
-            applyRemuxMode(false);
+            applyRemux.accept(false);
 
-            paramTabs.addOnTabSelectedListener(new TabLayout.OnTabSelectedListener() {
-                @Override
-                public void onTabSelected(TabLayout.Tab tab) {
-                    applyRemuxMode(tab.getPosition() == 1);
-                }
+            // 只关心"选中"事件，用 lambda 一行注册
+            onTabSelected(pos -> applyRemux.accept(pos == 1));
+        } else if (window == FunctionWindow.METADATA || window == FunctionWindow.CLEAR_METADATA) {
+            // 第一个 tab 是"设置元数据"
+            Consumer<Boolean> applyMetadataClear = clear -> {
+                clearMetadataMode = clear;
+                window = clear ? FunctionWindow.CLEAR_METADATA : FunctionWindow.METADATA;
+                LinearLayout metadataGroup = currentSubView.findViewById(R.id.ll_metadata_group);
+                if (metadataGroup != null)
+                    metadataGroup.setVisibility(clear ? View.GONE : View.VISIBLE);
+            };
+            paramTabs.addTab(paramTabs.newTab().setText(getString(R.string.Selecting_set)));
+            paramTabs.addTab(paramTabs.newTab().setText(getString(R.string.Selecting_clear)));
+            paramTabs.setVisibility(View.VISIBLE);
 
-                @Override
-                public void onTabUnselected(TabLayout.Tab tab) {
-                }
+            // 选中第一个 tab
+            paramTabs.getTabAt(0).select();
+            applyMetadataClear.accept(false);
 
-                @Override
-                public void onTabReselected(TabLayout.Tab tab) {
-                }
-            });
+            onTabSelected(pos -> applyMetadataClear.accept(pos == 1));
         } else {
             // 其它功能窗口不显示顶部选项
             remuxMode = false;
+            clearMetadataMode = false;
             paramTabs.setVisibility(View.GONE);
         }
     }
 
     /**
-     * 切换重新编码 / 重封装
-     * @param remux 是否使用 remux 重封装
+     * TabLayout.OnTabSelectedListener 有 3 个抽象方法，不是函数式接口，无法直接写成 lambda;
+     * 这里只暴露"某个 tab 被选中"这一个回调，调用处可简化为 pos -> { ... }
      */
-    private void applyRemuxMode(boolean remux) {
-        remuxMode = remux;
-        window = remux ? FunctionWindow.REMUX : FunctionWindow.ENCODER;
-        LinearLayout vGroup = currentSubView.findViewById(R.id.video_codec_group);
-        LinearLayout aGroup = currentSubView.findViewById(R.id.audio_codec_group);
-        LinearLayout remuxGroup = currentSubView.findViewById(R.id.remux_group);
+    private void onTabSelected(IntConsumer handler) {
+        paramTabs.addOnTabSelectedListener(new TabLayout.OnTabSelectedListener() {
+            @Override
+            public void onTabSelected(TabLayout.Tab tab) {
+                handler.accept(tab.getPosition());
+            }
 
-        if (vGroup != null)
-            vGroup.setVisibility(remux ? View.GONE : (fileHasVideo ? View.VISIBLE : View.GONE));
-        if (aGroup != null)
-            aGroup.setVisibility(remux ? View.GONE : (fileHasAudio ? View.VISIBLE : View.GONE));
-        if (remuxGroup != null)
-            remuxGroup.setVisibility(remux ? View.VISIBLE : View.GONE);
+            @Override
+            public void onTabUnselected(TabLayout.Tab tab) {
+            }
 
-        // 第一次进入重封装页时才初始化格式下拉框，避免来回切换重置用户选择
-        if (remux && !remuxInitialized) {
-            remuxInitialized = true;
-            initEncoderSubView(currentSubView);
-        }
+            @Override
+            public void onTabReselected(TabLayout.Tab tab) {
+            }
+        });
     }
 
     /**
@@ -649,7 +694,7 @@ public class Selecting extends ComponentActivity {
                     parametersWindow.setAlpha(1f);
                     window = FunctionWindow.NONE;
                     remuxMode = false;
-                    remuxInitialized = false;
+                    remuxInited = false;
                     isParamAnimating = false;
                 })
                 .start();
